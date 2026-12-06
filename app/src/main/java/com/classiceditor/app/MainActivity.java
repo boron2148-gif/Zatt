@@ -347,6 +347,8 @@ public class MainActivity extends Activity {
       @Override
       public void onClick(View v) { setAspect(aspect > 1f ? 9f / 16f : 16f / 9f); }
     });
+    ButtonStrip leftStrip = new ButtonStrip(this);
+    place(leftStrip, 0.081f, 0.187f, 0.124f, 0.558f);
     findViewById(R.id.btnUndo).setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) { undo(); }
@@ -1438,6 +1440,105 @@ public class MainActivity extends Activity {
     tlTime = t;
     switchingToClip = -1;
     updateOverlays();
+  }
+
+  // ---- Left strip: 10 scrollable buttons (kaam baad me tay hoga) ----
+  private static final int STRIP_COUNT = 10;
+  private static final int STRIP_VISIBLE = 5;
+
+  // Yahan har button ka kaam likhna hai (index 0 se 9)
+  private void onStripButton(int index) {
+    toast("Button " + (index + 1) + " (abhi kaam tay nahi)");
+  }
+
+  private class ButtonStrip extends View {
+    private final Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float scroll = 0f;
+    private float downY, lastY;
+    private boolean moved = false;
+    private int pressed = -1;
+
+    ButtonStrip(Context c) {
+      super(c);
+    }
+
+    private float cellH() {
+      return getHeight() / (float) STRIP_VISIBLE;
+    }
+
+    private float maxScroll() {
+      return Math.max(0f, cellH() * (STRIP_COUNT - STRIP_VISIBLE));
+    }
+
+    private int indexAt(float y) {
+      int i = (int) ((y + scroll) / cellH());
+      return (i < 0 || i >= STRIP_COUNT) ? -1 : i;
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+      float ch = cellH();
+      float w = getWidth();
+      sp.setTextAlign(Paint.Align.CENTER);
+      sp.setTextSize(Math.min(w * 0.5f, ch * 0.45f));
+      for (int i = 0; i < STRIP_COUNT; i++) {
+        float top = i * ch - scroll;
+        if (top + ch < 0 || top > getHeight()) continue;
+        if (i == pressed) {
+          sp.setStyle(Paint.Style.FILL);
+          sp.setColor(0x44FFFFFF);
+          c.drawRect(0, top, w, top + ch, sp);
+        }
+        sp.setStyle(Paint.Style.FILL);
+        sp.setColor(0xFFFFFFFF);
+        c.drawText(String.valueOf(i + 1), w / 2f, top + ch / 2f + sp.getTextSize() * 0.35f, sp);
+      }
+      if (maxScroll() > 0f) {
+        float barH = getHeight() * STRIP_VISIBLE / (float) STRIP_COUNT;
+        float barY = (scroll / maxScroll()) * (getHeight() - barH);
+        sp.setColor(0x88FFFFFF);
+        c.drawRect(w - 3f, barY, w, barY + barH, sp);
+      }
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+      float y = e.getY();
+      switch (e.getActionMasked()) {
+        case MotionEvent.ACTION_DOWN:
+          downY = y;
+          lastY = y;
+          moved = false;
+          pressed = indexAt(y);
+          getParent().requestDisallowInterceptTouchEvent(true);
+          invalidate();
+          return true;
+        case MotionEvent.ACTION_MOVE:
+          if (Math.abs(y - downY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+            moved = true;
+            pressed = -1;
+          }
+          if (moved) {
+            scroll -= (y - lastY);
+            if (scroll < 0f) scroll = 0f;
+            if (scroll > maxScroll()) scroll = maxScroll();
+          }
+          lastY = y;
+          invalidate();
+          return true;
+        case MotionEvent.ACTION_UP:
+          if (!moved && pressed >= 0) onStripButton(pressed);
+          pressed = -1;
+          invalidate();
+          return true;
+        case MotionEvent.ACTION_CANCEL:
+          pressed = -1;
+          invalidate();
+          return true;
+        default:
+          return true;
+      }
+    }
   }
 
   private void relocateCur() {
