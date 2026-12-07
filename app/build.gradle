@@ -21,4 +21,6 @@ android {
 }
 
 dependencies {
+    // ExoPlayer (Media3): V1 ki clips gapless chalane ke liye
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
 }
