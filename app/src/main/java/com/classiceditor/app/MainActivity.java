@@ -144,7 +144,8 @@ public class MainActivity extends Activity {
   private FrameLayout overlay;
   private FrameLayout box;
   private FrameLayout canvas;      // 16:9 / 9:16 frame, always centered in box
-  private VideoView videoView;
+  private MainPlayerView videoView;
+  private String playlistKey = "";
 
   private final List<VideoView> layerVideos = new ArrayList<>();
   private final Map<String, Boolean> layerReadyMap = new HashMap<>();
@@ -237,6 +238,13 @@ public class MainActivity extends Activity {
       musicPlayer = null;
     }
     handler.removeCallbacks(ticker);
+    if (videoView != null) videoView.release();
+  }
+
+  @Override
+  protected void onPause() {
+    super.onPause();
+    if (videoView != null) videoView.pause();
   }
 
   private void build() {
@@ -258,25 +266,17 @@ public class MainActivity extends Activity {
       }
     });
 
-    videoView = new VideoView(this);
+    videoView = new MainPlayerView(this);
     canvas.addView(videoView, new FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT,
         FrameLayout.LayoutParams.MATCH_PARENT,
         Gravity.CENTER));
 
-    videoView.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+    videoView.setListener(new MainPlayerView.Listener() {
       @Override
-      public void onPrepared(MediaPlayer mp) {
-        mainMp = mp;
-        if (switchingSrc) {
-          switchingSrc = false;
-          lastSeekTarget = -1;
-          mainSeek(pendingSeekMs);
-          if (pendingPlay) videoView.start();
-          return;
-        }
-        durationMs = mp.getDuration();
-        int vw = mp.getVideoWidth(), vh = mp.getVideoHeight();
+      public void onFirstReady(long dMs, int vw, int vh) {
+        durationMs = (int) dMs;
+        if (durationMs <= 0 && videoUri != null) durationMs = (int) getMediaDurationMs(videoUri);
         if (vw > 0 && vh > 0) setAspect(vh > vw ? 9f / 16f : 16f / 9f);
         clips.clear();
         clips.add(new int[]{0, durationMs, 0, 0});
@@ -294,6 +294,7 @@ public class MainActivity extends Activity {
         mainOffX = 0f;
         mainOffY = 0f;
         mainScale = 1f;
+        playlistKey = clipsSignature();
         applyTransforms();
         tv.invalidate();
       }
@@ -1465,32 +1466,12 @@ public class MainActivity extends Activity {
     return (s < srcUris.size()) ? srcUris.get(s) : videoUri;
   }
 
-  // doosri video wale clip par jaate waqt video source badalta hai
-  private void ensureSource(int src, int seekMs, boolean play) {
-    if (src < 0 || src >= srcUris.size()) return;
-    loadedSrc = src;
-    switchingSrc = true;
-    pendingSeekMs = seekMs;
-    pendingPlay = play;
-    lastSeekTarget = -1;
-    videoView.setVideoURI(srcUris.get(src));
-  }
-
   private void safeSeekMainVideo(int targetMs, boolean force) {
     if (videoView == null) return;
     if (targetMs < 0) targetMs = 0;
-    if (!clips.isEmpty() && cur >= 0 && cur < clips.size()) {
-      int need = srcOf(clips.get(cur));
-      if (need != loadedSrc && need < srcUris.size()) {
-        ensureSource(need, targetMs, videoView.isPlaying() || (switchingSrc && pendingPlay));
-        return;
-      }
-    }
-    if (switchingSrc) {
-      pendingSeekMs = targetMs;
-      return;
-    }
-    int sd = srcDurOf(loadedSrc);
+    ensurePlaylist();
+    if (clips.isEmpty()) return;
+    int sd = srcDurOf(srcOf(clips.get(Math.max(0, Math.min(cur, clips.size() - 1)))));
     if (sd > 0 && targetMs > sd) targetMs = sd;
 
     long now = SystemClock.uptimeMillis();
@@ -1791,7 +1772,7 @@ public class MainActivity extends Activity {
 
   private void updatePlayIcon() {
     if (playIcon == null || videoView == null) return;
-    boolean pl = videoView.isPlaying() || (switchingSrc && pendingPlay);
+    boolean pl = videoView.isPlaying();
     if (pl != lastPlaying) {
       lastPlaying = pl;
       playIcon.setImageResource(pl ? R.drawable.pause_icon : R.drawable.play_icon);
@@ -1802,54 +1783,26 @@ public class MainActivity extends Activity {
     updatePlayIcon();
     if (videoView == null || clips.isEmpty()) return;
     if ((++histTick & 3) == 0) commitHistory();
-    if (switchingSrc) return;
     if (cur < 0) cur = 0;
     if (cur >= clips.size()) cur = clips.size() - 1;
 
     if (videoView.isPlaying()) {
-      int pos = videoView.getCurrentPosition();
-      int[] c = clips.get(cur);
-
-      if (switchingToClip == cur) {
-        if (switchSince == 0L) switchSince = SystemClock.uptimeMillis();
-        if (Math.abs(pos - c[0]) <= 250 || pos >= c[0]
-            || SystemClock.uptimeMillis() - switchSince > 900L) {
-          switchingToClip = -1;
-          switchSince = 0L;
-        } else {
-          pos = c[0];
-        }
-      } else {
-        switchSince = 0L;
+      int idx = videoView.clipIndex();
+      int pos = (int) videoView.clipPos();
+      if (idx >= 0 && idx < clips.size()) {
+        cur = idx;
+        int[] c = clips.get(cur);
+        int len = c[1] - c[0];
+        if (pos < 0) pos = 0;
+        if (pos > len) pos = len;
+        tlTime = clipStartTl(cur) + pos;
       }
-
-      if (switchingToClip == -1) {
-        if (pos >= c[1] - 40) {
-          if (cur + 1 < clips.size()) {
-            cur++;
-            c = clips.get(cur);
-            if (srcOf(c) == srcOf(clips.get(cur - 1)) && Math.abs(c[0] - pos) <= 250) {
-              switchingToClip = -1;
-            } else {
-              switchingToClip = cur;
-              forceSeekMainVideo(c[0]);
-              pos = c[0];
-            }
-          } else {
-            videoView.pause();
-            forceSeekMainVideo(c[1]);
-            pos = c[1];
-          }
-        } else if (pos < c[0] - 120) {
-          switchingToClip = cur;
-          forceSeekMainVideo(c[0]);
-          pos = c[0];
-        }
-      }
-
-      if (pos < c[0]) pos = c[0];
-      if (pos > c[1]) pos = c[1];
-      tlTime = timelineMs(pos);
+    } else if (videoView.isEnded()) {
+      cur = clips.size() - 1;
+      tlTime = totalMs();
+      videoView.pause();
+    } else {
+      ensurePlaylist();
     }
 
     syncMusic(videoView.isPlaying());
@@ -2307,13 +2260,32 @@ public class MainActivity extends Activity {
 
   // exact frame par seek (pehle keyframe par jaata tha, isliye 1-2 sec atakta tha)
   private void mainSeek(int ms) {
-    try {
-      if (mainMp != null && android.os.Build.VERSION.SDK_INT >= 26) {
-        mainMp.seekTo(ms, MediaPlayer.SEEK_CLOSEST);
-        return;
-      }
-    } catch (Exception ignored) { }
-    videoView.seekTo(ms);
+    if (clips.isEmpty()) return;
+    int idx = Math.max(0, Math.min(cur, clips.size() - 1));
+    videoView.seekClip(idx, ms - clips.get(idx)[0]);
+  }
+
+  // clips badalne par playlist dobara banti hai (drag ke dauran nahi)
+  private String clipsSignature() {
+    StringBuilder b = new StringBuilder();
+    for (int[] c : clips) {
+      b.append(c[0]).append(',').append(c[1]).append(',').append(srcOf(c)).append(';');
+    }
+    b.append('#').append(srcUris.size());
+    return b.toString();
+  }
+
+  private void ensurePlaylist() {
+    if (clips.isEmpty() || srcUris.isEmpty() || videoView == null) return;
+    if (tv != null && tv.mode != 0) return;
+    String key = clipsSignature();
+    if (key.equals(playlistKey)) return;
+    int idx = Math.max(0, Math.min(cur, clips.size() - 1));
+    int[] c = clips.get(idx);
+    int len = c[1] - c[0];
+    long off = Math.max(0, Math.min(tlTime - clipStartTl(idx), Math.max(0, len - 1)));
+    videoView.setClips(clips, srcUris, idx, off);
+    playlistKey = key;
   }
 
   private String lastZKey = "";
@@ -2877,7 +2849,7 @@ public class MainActivity extends Activity {
 
   private void openHome() {
     handler.removeCallbacks(ticker);
-    if (videoView != null) videoView.stopPlayback();
+    if (videoView != null) videoView.pause();
     for (VideoView vv : layerVideos) vv.stopPlayback();
     Intent i = new Intent(this, HomeActivity.class);
     i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -2909,19 +2881,18 @@ public class MainActivity extends Activity {
       toast("Pehle Media se video chuno");
       return;
     }
-    if (videoView.isPlaying() || (switchingSrc && pendingPlay)) {
-      pendingPlay = false;
+    if (videoView.isPlaying()) {
       videoView.pause();
     } else {
+      ensurePlaylist();
       if (tlTime >= totalMs() - 50) tlTime = 0;
       setTimeline(tlTime);
-      int target = srcPosAtPlayhead();
-      if (!switchingSrc && Math.abs(videoView.getCurrentPosition() - target) > 200) {
-        forceSeekMainVideo(target);
+      long off = tlTime - clipStartTl(cur);
+      if (videoView.clipIndex() != cur || Math.abs(videoView.clipPos() - off) > 200) {
+        videoView.seekClip(cur, off);
       }
       switchingToClip = -1;
-      if (switchingSrc) pendingPlay = true;
-      videoView.start();
+      videoView.play();
     }
   }
 
@@ -2971,8 +2942,8 @@ public class MainActivity extends Activity {
       mainScale = 1f;
 
       videoUri = data.getData();
-      videoView.setVideoURI(data.getData());
-      videoView.seekTo(1);
+      playlistKey = "";
+      videoView.loadSingle(data.getData());
       loadThumbs(data.getData(), 0);
       toast("Video add ho gaya");
 
