@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
     }
   }
 
-  private static final long HOLD_MS = 30L;   // layer move karne ke liye kitni der dabana hai (ms)
+  private static final long HOLD_MS = 500L;   // layer move karne ke liye kitni der dabana hai (ms)
   private static final int PICK_APPEND_VIDEO = 14;
   private static final int PICK_VIDEO = 10;
   private static final int PICK_AUDIO = 11;
@@ -147,6 +147,7 @@ public class MainActivity extends Activity {
   private FrameLayout canvas;      // 16:9 / 9:16 frame, always centered in box
   private MainPlayerView videoView;
   private String playlistKey = "";
+  private boolean wasPlaying = false;
 
   private final List<VideoView> layerVideos = new ArrayList<>();
   private final Map<String, Boolean> layerReadyMap = new HashMap<>();
@@ -1814,6 +1815,7 @@ public class MainActivity extends Activity {
     if (cur >= clips.size()) cur = clips.size() - 1;
 
     if (videoView.isPlaying()) {
+      wasPlaying = true;
       int idx = videoView.clipIndex();
       int pos = (int) videoView.clipPos();
       if (idx >= 0 && idx < clips.size()) {
@@ -1824,11 +1826,14 @@ public class MainActivity extends Activity {
         if (pos > len) pos = len;
         tlTime = clipStartTl(cur) + pos;
       }
-    } else if (videoView.isEnded()) {
+    } else if (wasPlaying && videoView.isEnded()) {
+      // video chalte-chalte khatam hui: sirf tab aakhir par jao (pehle har baar tlTime aakhir par kheench leta tha)
+      wasPlaying = false;
       cur = clips.size() - 1;
       tlTime = totalMs();
       videoView.pause();
     } else {
+      wasPlaying = false;
       ensurePlaylist();
     }
 
