@@ -2503,7 +2503,7 @@ public class MainActivity extends Activity {
   }
 
   private void commitHistory() {
-    if (clips.isEmpty()) return;
+    if (clips.isEmpty() && lastState == null) return;
     if (tv != null && tv.mode != 0) return;
     if (previewOverlay != null && previewOverlay.touchMode != 0) return;
     State now = captureState();
@@ -2548,7 +2548,7 @@ public class MainActivity extends Activity {
   }
 
   private void undo() {
-    if (clips.isEmpty()) {
+    if (clips.isEmpty() && undoStack.isEmpty()) {
       toast("Pehle video chuno");
       return;
     }
@@ -2564,7 +2564,7 @@ public class MainActivity extends Activity {
   }
 
   private void redo() {
-    if (clips.isEmpty()) {
+    if (clips.isEmpty() && redoStack.isEmpty()) {
       toast("Pehle video chuno");
       return;
     }
@@ -2732,7 +2732,21 @@ public class MainActivity extends Activity {
       return;
     }
     if (clips.size() <= 1) {
-      toast("Aakhri clip delete nahi hoti");
+      // aakhri clip bhi delete: poora V1 khaali (undo se wapas aa sakta hai)
+      pauseMain();
+      clips.clear();
+      sel = -1;
+      cur = 0;
+      tlTime = 0;
+      switchingToClip = -1;
+      playlistKey = "";
+      videoView.clear();
+      timeText.setText(fmt(0));
+      endText.setText(fmt(0));
+      commitHistory();
+      updateOverlays();
+      if (tv != null) tv.invalidate();
+      toast("V1 delete ho gayi. Media se nayi video chuno");
       return;
     }
     int idx = (sel >= 0 && sel < clips.size()) ? sel : cur;
