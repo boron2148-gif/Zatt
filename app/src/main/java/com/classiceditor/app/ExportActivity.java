@@ -46,12 +46,15 @@ public class ExportActivity extends Activity {
     private final ArrayList<File> exported = new ArrayList<File>();
 
     private ExportView view;
+    private ProjectData data;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         totalMs = getIntent().getLongExtra("durationMs", getIntent().getLongExtra("totalMs", 0L));
+        data = ProjectData.load(this);
+        if (totalMs <= 0 && data != null) totalMs = data.totalMs;
         view = new ExportView(this);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -135,7 +138,8 @@ public class ExportActivity extends Activity {
     /** TODO: connect the real renderer here (Media3 Transformer) and write exportDir()/<name>.mp4 */
     private void startRender(String name, String resolution, int fps, int bitrateMbps) {
         Toast.makeText(this, name + ": " + resolution + ", " + fps + " fps, " + bitrateMbps
-                + " Mbps. Rendering abhi jodni baaki hai", Toast.LENGTH_LONG).show();
+                + " Mbps\n" + Exporter.describe(data)
+                + "\nRendering abhi jodni baaki hai", Toast.LENGTH_LONG).show();
     }
 
     // ---------------- the screen ----------------
@@ -219,6 +223,7 @@ public class ExportActivity extends Activity {
 
             // ---- video size ----
             text(c, sizeText(), 0.585f * W, 0.378f * H, 0.045f * H, Color.WHITE, 255, Paint.Align.LEFT, true);
+            text(c, Exporter.describe(data), 0.488f * W, 0.465f * H, 0.028f * H, Color.WHITE, 170, Paint.Align.LEFT, false);
 
             // ---- exported list (3 gray bars) ----
             float[] barTop = {0.581f, 0.720f, 0.857f};

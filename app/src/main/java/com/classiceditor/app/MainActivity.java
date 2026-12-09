@@ -408,6 +408,7 @@ public class MainActivity extends Activity {
           toast("Pehle Media se video chuno");
           return;
         }
+        saveProject();
         Intent i = new Intent(MainActivity.this, ExportActivity.class);
         i.putExtra("durationMs", (long) totalMs());
         i.putExtra("aspect", aspect);
@@ -2889,6 +2890,9 @@ public class MainActivity extends Activity {
       for (Uri su : srcUris) sa.put(su.toString());
       o.put("sources", sa);
       o.put("aspect", aspect);
+      o.put("canvasW", canvas != null ? canvas.getWidth() : 0);
+      o.put("canvasH", canvas != null ? canvas.getHeight() : 0);
+      o.put("totalMs", totalMs());
       o.put("mainOffX", mainOffX);
       o.put("mainOffY", mainOffY);
       o.put("mainScale", mainScale);
@@ -2922,6 +2926,8 @@ public class MainActivity extends Activity {
           ko.put("offX", k.offX);
           ko.put("offY", k.offY);
           ko.put("scale", k.scale);
+          ko.put("seq", k.seq);
+          ko.put("lane", k.lane);
           kc.put(ko);
         }
         to.put("clips", kc);
