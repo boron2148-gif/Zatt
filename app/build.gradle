@@ -21,6 +21,11 @@ android {
 }
 
 dependencies {
-    // ExoPlayer (Media3): V1 ki clips gapless chalane ke liye
+    // Preview: V1 ki clips gapless chalane ke liye
     implementation 'androidx.media3:media3-exoplayer:1.5.1'
+
+    // Export (render): Transformer = video banane wala, Effect = OpenGL par overlay/filter
+    implementation 'androidx.media3:media3-transformer:1.5.1'
+    implementation 'androidx.media3:media3-effect:1.5.1'
+    implementation 'androidx.media3:media3-common:1.5.1'
 }
