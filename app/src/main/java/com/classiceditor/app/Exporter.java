@@ -142,6 +142,7 @@ public class Exporter {
             list.add(l);
         }
         int musicCount = 0;
+        boolean forceAudio = false;        // music shuru me khaali jagah ke baad aaye to zaruri
         for (List<ProjectData.Layer> lane : byLane.values()) {
             Collections.sort(lane, new Comparator<ProjectData.Layer>() {
                 @Override
@@ -165,7 +166,7 @@ public class Exporter {
                 }
                 if (start > pos) {
                     mb.addGap((start - pos) * 1000L);              // microsecond
-                    if (!any) mb.experimentalSetForceAudioTrack(true);   // shuru me khaali jagah ho to zaruri
+                    if (!any) forceAudio = true;
                 }
                 MediaItem.ClippingConfiguration mcc = new MediaItem.ClippingConfiguration.Builder()
                         .setStartPositionMs(trimIn)
@@ -186,7 +187,9 @@ public class Exporter {
             note = (note.length() > 0 ? note + ". " : "") + musicCount + " music judi";
         }
 
-        Composition composition = new Composition.Builder(sequences).build();
+        Composition composition = new Composition.Builder(sequences)
+                .experimentalSetForceAudioTrack(forceAudio)
+                .build();
 
         VideoEncoderSettings enc = new VideoEncoderSettings.Builder()
                 .setBitrate(cfg.bitrateMbps * 1000000)
