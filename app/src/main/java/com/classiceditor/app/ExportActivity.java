@@ -16,6 +16,7 @@ import android.os.Environment;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
@@ -36,6 +37,7 @@ public class ExportActivity extends Activity {
 
     private static final String[] RES_NAMES = {"4K", "2K", "1080p", "720p", "480p"};
     private static final int[] FPS_VALUES = {60, 30, 24};
+    private static final int[] RES_HEIGHTS = {2160, 1440, 1080, 720, 480};
     private static final int MIN_MBPS = 1, MAX_MBPS = 60;
 
     private int resIndex = 0;      // 4K
@@ -47,6 +49,9 @@ public class ExportActivity extends Activity {
 
     private ExportView view;
     private ProjectData data;
+    private final Exporter exporter = new Exporter();
+    private boolean exporting = false;
+    private int exportPercent = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -127,19 +132,75 @@ public class ExportActivity extends Activity {
     }
 
     private void onExportClicked() {
-        if (totalMs <= 0) {
+        if (exporting) {                       // chalte export par dobara dabane se cancel
+            exporter.cancel();
+            exporting = false;
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            Toast.makeText(this, "Export cancel ho gaya", Toast.LENGTH_SHORT).show();
+            view.invalidate();
+            return;
+        }
+        if (data == null || data.clips.isEmpty()) {
             Toast.makeText(this, "Pehle editor me video chuno", Toast.LENGTH_SHORT).show();
             return;
         }
-        String name = nextName();
-        startRender(name, RES_NAMES[resIndex], FPS_VALUES[fpsIndex], mbps);
+        final String name = nextName();
+        final File out = new File(exportDir(), name + ".mp4");
+        Exporter.Config cfg = new Exporter.Config();
+        cfg.name = name;
+        cfg.height = RES_HEIGHTS[resIndex];
+        cfg.fps = FPS_VALUES[fpsIndex];
+        cfg.bitrateMbps = mbps;
+
+        exporting = true;
+        exportPercent = 0;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        view.invalidate();
+        final Context ctx = this;
+        exporter.start(this, data, cfg, out, new Exporter.Callback() {
+            @Override
+            public void onProgress(int percent) {
+                exportPercent = percent;
+                view.invalidate();
+            }
+
+            @Override
+            public void onDone(final File f) {
+                exporting = false;
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                reloadExported();
+                view.invalidate();
+                Toast.makeText(ctx, "Export ho gaya: " + f.getName(), Toast.LENGTH_LONG).show();
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        final boolean ok = Exporter.saveToGallery(ctx, f);
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                Toast.makeText(ctx, ok ? "Gallery me save: Movies/ClassicEditor"
+                                        : "Gallery me copy nahi hui (app ke folder me hai)",
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        });
+                    }
+                }).start();
+            }
+
+            @Override
+            public void onError(String message) {
+                exporting = false;
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                view.invalidate();
+                Toast.makeText(ctx, message, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
-    /** TODO: connect the real renderer here (Media3 Transformer) and write exportDir()/<name>.mp4 */
-    private void startRender(String name, String resolution, int fps, int bitrateMbps) {
-        Toast.makeText(this, name + ": " + resolution + ", " + fps + " fps, " + bitrateMbps
-                + " Mbps\n" + Exporter.describe(data)
-                + "\nRendering abhi jodni baaki hai", Toast.LENGTH_LONG).show();
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (exporting) exporter.cancel();
     }
 
     // ---------------- the screen ----------------
@@ -201,7 +262,9 @@ public class ExportActivity extends Activity {
                 text(c, String.valueOf(FPS_VALUES[fpsIndex + 2]), x, 0.675f * H, 0.05f * H, Color.WHITE, 60, Paint.Align.LEFT, false);
 
             // ---- EXPORT button label ----
-            text(c, "EXPORT", (0.259f + 0.384f) / 2f * W, 0.765f * H, 0.055f * H, Color.WHITE, 255, Paint.Align.CENTER, false);
+            text(c, exporting ? ("CANCEL " + exportPercent + "%") : "EXPORT",
+                    (0.259f + 0.384f) / 2f * W, 0.765f * H, exporting ? 0.038f * H : 0.055f * H,
+                    Color.WHITE, 255, Paint.Align.CENTER, false);
 
             // ---- Bit Rate label + pill ----
             text(c, "Bit Rate", (0.474f + 0.627f) / 2f * W, 0.113f * H, 0.07f * H, 0xFF222222, 255, Paint.Align.CENTER, false);
