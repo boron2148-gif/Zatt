@@ -30,11 +30,14 @@ import java.io.FileInputStream;
 import java.io.OutputStream;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.TreeMap;
 import java.util.List;
 
 /**
- * Render (Step 4): V1 ke clips jodta aur kaatta hai, video ki apni awaaz ke saath.
- * Music, layers, text, effects, fps aur zoom/move abhi nahi lagte (agle steps).
+ * Render (Step 5): V1 ke clips + video ki apni awaaz + music (jahan shuru hota hai wahin se).
+ * Layers, text, effects, fps, music ka volume aur zoom/move abhi nahi lagte (agle steps).
  */
 public class Exporter {
 
@@ -122,7 +125,68 @@ public class Exporter {
         }
 
         EditedMediaItemSequence sequence = new EditedMediaItemSequence(items);
-        Composition composition = new Composition.Builder(sequence).build();
+        List<EditedMediaItemSequence> sequences = new ArrayList<EditedMediaItemSequence>();
+        sequences.add(sequence);
+
+        // ---- music: har row (lane) ek alag audio sequence, shuru hone ke time tak khaali jagah (gap) ----
+        long totalMs = 0;
+        for (ProjectData.VClip c : p.clips) totalMs += c.lengthMs();
+        TreeMap<Integer, List<ProjectData.Layer>> byLane = new TreeMap<Integer, List<ProjectData.Layer>>();
+        for (ProjectData.Layer l : p.layers) {
+            if (!"AUDIO".equals(l.type) || l.uri == null || l.uri.length() == 0) continue;
+            List<ProjectData.Layer> list = byLane.get(l.lane);
+            if (list == null) {
+                list = new ArrayList<ProjectData.Layer>();
+                byLane.put(l.lane, list);
+            }
+            list.add(l);
+        }
+        int musicCount = 0;
+        for (List<ProjectData.Layer> lane : byLane.values()) {
+            Collections.sort(lane, new Comparator<ProjectData.Layer>() {
+                @Override
+                public int compare(ProjectData.Layer a, ProjectData.Layer b) {
+                    return a.startMs < b.startMs ? -1 : (a.startMs > b.startMs ? 1 : 0);
+                }
+            });
+            EditedMediaItemSequence.Builder mb = new EditedMediaItemSequence.Builder(new EditedMediaItem[0]);
+            long pos = 0;
+            boolean any = false;
+            for (ProjectData.Layer l : lane) {
+                long start = Math.max(l.startMs, pos);
+                long end = Math.min(l.startMs + l.durationMs, totalMs);
+                if (end - start < 100) continue;
+                long trimIn = l.trimInMs + (start - l.startMs);
+                long trimOut = trimIn + (end - start);
+                if (l.sourceDurMs > 0 && trimOut > l.sourceDurMs) {
+                    trimOut = l.sourceDurMs;
+                    end = start + (trimOut - trimIn);
+                    if (end - start < 100) continue;
+                }
+                if (start > pos) {
+                    mb.addGap((start - pos) * 1000L);              // microsecond
+                    if (!any) mb.experimentalSetForceAudioTrack(true);   // shuru me khaali jagah ho to zaruri
+                }
+                MediaItem.ClippingConfiguration mcc = new MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(trimIn)
+                        .setEndPositionMs(trimOut)
+                        .build();
+                MediaItem mmi = new MediaItem.Builder()
+                        .setUri(Uri.parse(l.uri))
+                        .setClippingConfiguration(mcc)
+                        .build();
+                mb.addItem(new EditedMediaItem.Builder(mmi).build());
+                pos = end;
+                any = true;
+                musicCount++;
+            }
+            if (any) sequences.add(mb.build());
+        }
+        if (musicCount > 0) {
+            note = (note.length() > 0 ? note + ". " : "") + musicCount + " music judi";
+        }
+
+        Composition composition = new Composition.Builder(sequences).build();
 
         VideoEncoderSettings enc = new VideoEncoderSettings.Builder()
                 .setBitrate(cfg.bitrateMbps * 1000000)
