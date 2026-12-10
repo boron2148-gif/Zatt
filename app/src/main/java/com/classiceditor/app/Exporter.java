@@ -1,6 +1,7 @@
 package com.classiceditor.app;
 
 import android.content.Context;
+import android.media.MediaMetadataRetriever;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -32,8 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Render (Step 3): sirf V1 ke clips jodta aur kaatta hai, bina awaaz ke.
- * Layers, text, music, effects aur zoom/move abhi nahi lagte (agle steps).
+ * Render (Step 4): V1 ke clips jodta aur kaatta hai, video ki apni awaaz ke saath.
+ * Music, layers, text, effects, fps aur zoom/move abhi nahi lagte (agle steps).
  */
 public class Exporter {
 
@@ -54,6 +55,7 @@ public class Exporter {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean running = false;
     private File outFile;
+    public String note = "";      // export ke baad dikhane layak baat (jaise awaaz band kyun hui)
 
     public static String describe(ProjectData p) {
         if (p == null) return "Project data nahi mila";
@@ -86,6 +88,18 @@ public class Exporter {
         outW = (outW / 2) * 2;
         outH = (outH / 2) * 2;
 
+        // awaaz: tabhi rakho jab V1 me use hone wali saari videos me awaaz ho
+        note = "";
+        boolean keepAudio = true;
+        boolean[] checked = new boolean[p.sources.size()];
+        for (ProjectData.VClip c : p.clips) {
+            int si = (c.srcIndex < 0 || c.srcIndex >= p.sources.size()) ? 0 : c.srcIndex;
+            if (checked[si]) continue;
+            checked[si] = true;
+            if (!hasAudio(ctx, p.sources.get(si))) keepAudio = false;
+        }
+        if (!keepAudio) note = "Kuch video me awaaz nahi thi, isliye awaaz band rakhi";
+
         List<EditedMediaItem> items = new ArrayList<EditedMediaItem>();
         for (ProjectData.VClip c : p.clips) {
             int si = c.srcIndex;
@@ -102,7 +116,7 @@ public class Exporter {
             List<Effect> video = new ArrayList<Effect>();
             video.add(Presentation.createForWidthAndHeight(outW, outH, Presentation.LAYOUT_SCALE_TO_FIT));
             items.add(new EditedMediaItem.Builder(mi)
-                    .setRemoveAudio(true)
+                    .setRemoveAudio(!keepAudio)
                     .setEffects(new Effects(noAudio, video))
                     .build());
         }
@@ -141,6 +155,18 @@ public class Exporter {
         running = true;
         transformer.start(composition, out.getAbsolutePath());
         pollProgress(cb);
+    }
+
+    private static boolean hasAudio(Context ctx, String uri) {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(ctx, Uri.parse(uri));
+            return "yes".equals(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO));
+        } catch (Exception e) {
+            return false;
+        } finally {
+            try { r.release(); } catch (Exception ignored) { }
+        }
     }
 
     private void pollProgress(final Callback cb) {

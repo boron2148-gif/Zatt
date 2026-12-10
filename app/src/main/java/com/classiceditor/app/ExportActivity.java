@@ -170,7 +170,8 @@ public class ExportActivity extends Activity {
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 reloadExported();
                 view.invalidate();
-                Toast.makeText(ctx, "Export ho gaya: " + f.getName(), Toast.LENGTH_LONG).show();
+                Toast.makeText(ctx, "Export ho gaya: " + f.getName()
+                        + (exporter.note.length() > 0 ? "\n" + exporter.note : ""), Toast.LENGTH_LONG).show();
                 new Thread(new Runnable() {
                     @Override
                     public void run() {
