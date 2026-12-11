@@ -51,6 +51,7 @@ public class ProjectData {
     }
 
     public float aspect = 16f / 9f;
+    public float textPx;                       // preview me text ka size (pixel)
     public int canvasW, canvasH;               // preview canvas ka size (offX/offY isi ke hisaab se)
     public float mainOffX, mainOffY, mainScale = 1f;
     public long totalMs;
@@ -108,6 +109,7 @@ public class ProjectData {
             p.aspect = (float) o.optDouble("aspect", 16.0 / 9.0);
             p.canvasW = o.optInt("canvasW", 0);
             p.canvasH = o.optInt("canvasH", 0);
+            p.textPx = (float) o.optDouble("textPx", 0);
             p.mainOffX = (float) o.optDouble("mainOffX", 0);
             p.mainOffY = (float) o.optDouble("mainOffY", 0);
             p.mainScale = (float) o.optDouble("mainScale", 1);

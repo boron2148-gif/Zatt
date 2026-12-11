@@ -1,6 +1,14 @@
 package com.classiceditor.app;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
 import android.media.MediaMetadataRetriever;
 import android.os.Handler;
 import android.os.Looper;
@@ -9,7 +17,11 @@ import androidx.media3.common.Effect;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.effect.BitmapOverlay;
+import androidx.media3.effect.OverlayEffect;
+import androidx.media3.effect.OverlaySettings;
 import androidx.media3.effect.Presentation;
+import androidx.media3.effect.TextureOverlay;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.DefaultEncoderFactory;
 import androidx.media3.transformer.EditedMediaItem;
@@ -28,7 +40,10 @@ import android.provider.MediaStore;
 
 import java.io.FileInputStream;
 import java.io.OutputStream;
+import com.google.common.collect.ImmutableList;
+
 import java.io.File;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -36,8 +51,8 @@ import java.util.TreeMap;
 import java.util.List;
 
 /**
- * Render (Step 5): V1 ke clips + video ki apni awaaz + music (jahan shuru hota hai wahin se).
- * Layers, text, effects, fps, music ka volume aur zoom/move abhi nahi lagte (agle steps).
+ * Render (Step 6): V1 ke clips + awaaz + music + image layers + text.
+ * Video layers, effects, fps, music ka volume aur zoom/move abhi nahi lagte (agle steps).
  */
 public class Exporter {
 
@@ -187,9 +202,84 @@ public class Exporter {
             note = (note.length() > 0 ? note + ". " : "") + musicCount + " music judi";
         }
 
-        Composition composition = new Composition.Builder(sequences)
-                .experimentalSetForceAudioTrack(forceAudio)
-                .build();
+        // ---- image aur text layers: bitmap ban kar poori video ke upar, sahi time par ----
+        List<TextureOverlay> overlays = new ArrayList<TextureOverlay>();
+        int imageCount = 0, textCount = 0, videoLayerSkipped = 0;
+        float cw = p.canvasW > 0 ? p.canvasW : outW;
+        float ch = p.canvasH > 0 ? p.canvasH : outH;
+        float f = outW / cw;                                   // preview ke pixel se export ke pixel
+        List<ProjectData.Layer> ordered = new ArrayList<ProjectData.Layer>(p.layers);
+        Collections.sort(ordered, new Comparator<ProjectData.Layer>() {
+            @Override
+            public int compare(ProjectData.Layer a, ProjectData.Layer b) {
+                return a.seq < b.seq ? -1 : (a.seq > b.seq ? 1 : 0);   // jo baad me add hui wo upar
+            }
+        });
+        for (ProjectData.Layer l : ordered) {
+            if (l.startMs >= totalMs || l.durationMs <= 0) continue;
+            Bitmap bmp = null;
+            if ("OVERLAY".equals(l.type) && !l.isImage) {
+                videoLayerSkipped++;
+                continue;
+            } else if ("OVERLAY".equals(l.type)) {
+                int[] wh = imageSize(ctx, l.uri);
+                if (wh == null) continue;
+                float fit = Math.min(cw / wh[0], ch / wh[1]);      // ImageView FIT_CENTER jaisa
+                int tw = Math.round(wh[0] * fit * l.scale * f);
+                int th = Math.round(wh[1] * fit * l.scale * f);
+                bmp = loadImage(ctx, l.uri, tw, th);
+                if (bmp != null) imageCount++;
+            } else if ("TEXT".equals(l.type) && l.text != null && l.text.length() > 0) {
+                float textPx = p.textPx > 0 ? p.textPx : 0.05f * ch;
+                bmp = makeTextBitmap(l.text, textPx, Math.round(cw), l.scale * f);
+                if (bmp != null) textCount++;
+            }
+            if (bmp == null) continue;
+
+            float cx = outW / 2f + l.offX * f;                     // layer ka center
+            float cy = outH / 2f + l.offY * f;
+            float ax = (cx / outW) * 2f - 1f;                      // -1..1, y upar ki taraf
+            float ay = 1f - (cy / outH) * 2f;
+            final OverlaySettings on = new OverlaySettings.Builder()
+                    .setOverlayFrameAnchor(0f, 0f)
+                    .setBackgroundFrameAnchor(ax, ay)
+                    .build();
+            final OverlaySettings off = new OverlaySettings.Builder()
+                    .setOverlayFrameAnchor(0f, 0f)
+                    .setBackgroundFrameAnchor(ax, ay)
+                    .setAlphaScale(0f)
+                    .build();
+            final Bitmap fbmp = bmp;
+            final long startUs = l.startMs * 1000L;
+            final long endUs = l.endMs() * 1000L;
+            overlays.add(new BitmapOverlay() {
+                @Override
+                public Bitmap getBitmap(long presentationTimeUs) {
+                    return fbmp;
+                }
+
+                @Override
+                public OverlaySettings getOverlaySettings(long presentationTimeUs) {
+                    return (presentationTimeUs >= startUs && presentationTimeUs < endUs) ? on : off;
+                }
+            });
+        }
+        if (imageCount + textCount > 0) {
+            note = (note.length() > 0 ? note + ". " : "") + imageCount + " image, " + textCount + " text judi";
+        }
+        if (videoLayerSkipped > 0) {
+            note = (note.length() > 0 ? note + ". " : "") + "video layer abhi nahi judti";
+        }
+
+        Composition.Builder compBuilder = new Composition.Builder(sequences)
+                .experimentalSetForceAudioTrack(forceAudio);
+        if (!overlays.isEmpty()) {
+            List<AudioProcessor> noAudioFx = new ArrayList<AudioProcessor>();
+            List<Effect> videoFx = new ArrayList<Effect>();
+            videoFx.add(new OverlayEffect(ImmutableList.copyOf(overlays)));
+            compBuilder.setEffects(new Effects(noAudioFx, videoFx));
+        }
+        Composition composition = compBuilder.build();
 
         VideoEncoderSettings enc = new VideoEncoderSettings.Builder()
                 .setBitrate(cfg.bitrateMbps * 1000000)
@@ -222,6 +312,81 @@ public class Exporter {
         running = true;
         transformer.start(composition, out.getAbsolutePath());
         pollProgress(cb);
+    }
+
+    private static int[] imageSize(Context ctx, String uri) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            InputStream in = ctx.getContentResolver().openInputStream(Uri.parse(uri));
+            if (in == null) return null;
+            BitmapFactory.decodeStream(in, null, o);
+            in.close();
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+            return new int[]{o.outWidth, o.outHeight};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Bitmap loadImage(Context ctx, String uri, int tw, int th) {
+        try {
+            if (tw < 2) tw = 2;
+            if (th < 2) th = 2;
+            if (tw > 4096 || th > 4096) {                       // bahut bada bitmap memory kha jata hai
+                float k = 4096f / Math.max(tw, th);
+                tw = Math.round(tw * k);
+                th = Math.round(th * k);
+            }
+            int[] wh = imageSize(ctx, uri);
+            if (wh == null) return null;
+            int sample = 1;
+            while (wh[0] / (sample * 2) >= tw && wh[1] / (sample * 2) >= th) sample *= 2;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            InputStream in = ctx.getContentResolver().openInputStream(Uri.parse(uri));
+            if (in == null) return null;
+            Bitmap raw = BitmapFactory.decodeStream(in, null, o);
+            in.close();
+            if (raw == null) return null;
+            return Bitmap.createScaledBitmap(raw, tw, th, true);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // preview ke text jaisa: safed, bold, kala saaya; scale = layer ka scale x export ka factor
+    private static Bitmap makeTextBitmap(String text, float textPx, int canvasW, float scale) {
+        try {
+            TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            tp.setColor(0xFFFFFFFF);
+            tp.setTypeface(Typeface.DEFAULT_BOLD);
+            tp.setTextSize(textPx);
+            tp.setShadowLayer(4f, 0f, 0f, 0xFF000000);
+            int avail = Math.max(50, canvasW);                  // preview me text canvas ki chaudai tak wrap hota hai
+            int desired = (int) Math.ceil(StaticLayout.getDesiredWidth(text, tp));
+            int w = Math.min(avail, Math.max(1, desired));
+            StaticLayout layout = new StaticLayout(text, tp, w, Layout.Alignment.ALIGN_CENTER, 1f, 0f, false);
+            int pad = 6;
+            float s = scale;
+            int bw = Math.round((layout.getWidth() + 2 * pad) * s);
+            int bh = Math.round((layout.getHeight() + 2 * pad) * s);
+            if (bw > 4096 || bh > 4096) {
+                float k = 4096f / Math.max(bw, bh);
+                s *= k;
+                bw = Math.round((layout.getWidth() + 2 * pad) * s);
+                bh = Math.round((layout.getHeight() + 2 * pad) * s);
+            }
+            if (bw < 2 || bh < 2) return null;
+            Bitmap bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bmp);
+            c.scale(s, s);
+            c.translate(pad, pad);
+            layout.draw(c);
+            return bmp;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static boolean hasAudio(Context ctx, String uri) {

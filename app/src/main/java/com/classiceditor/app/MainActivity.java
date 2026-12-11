@@ -2893,6 +2893,7 @@ public class MainActivity extends Activity {
       o.put("canvasW", canvas != null ? canvas.getWidth() : 0);
       o.put("canvasH", canvas != null ? canvas.getHeight() : 0);
       o.put("totalMs", totalMs());
+      o.put("textPx", textOverlay != null ? textOverlay.getTextSize() : 0.05f * H);
       o.put("mainOffX", mainOffX);
       o.put("mainOffY", mainOffY);
       o.put("mainScale", mainScale);
