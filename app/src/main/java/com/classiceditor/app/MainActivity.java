@@ -833,7 +833,10 @@ public class MainActivity extends Activity {
                 clampScroll();
               } else {
                 ppm *= d.getScaleFactor();
-                float mn = 0.01f * W / 1000f;
+                // zoom out itna ki poora project screen me aa jaye (pehle sirf ~100 sec tak jaata tha)
+                float fit = 0.85f * W / Math.max(3000, totalMs());
+                float mn = Math.min(0.01f * W / 1000f, fit);
+                if (mn < 0.0003f * W / 1000f) mn = 0.0003f * W / 1000f;
                 float mx = 0.5f * W / 1000f;
                 if (ppm < mn) ppm = mn;
                 if (ppm > mx) ppm = mx;
@@ -1550,12 +1553,12 @@ public class MainActivity extends Activity {
   }
 
   private long pickStep() {
-    long[] s = {1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000};
+    long[] s = {1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000, 600000, 1200000, 3600000};
     float minPx = 0.07f * W;
     for (long v : s) {
       if (v * ppm >= minPx) return v;
     }
-    return 300000;
+    return 3600000;
   }
 
   private String fmtShort(long ms) {
