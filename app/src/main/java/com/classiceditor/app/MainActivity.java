@@ -147,6 +147,23 @@ public class MainActivity extends Activity {
   private FrameLayout canvas;      // 16:9 / 9:16 frame, always centered in box
   private MainPlayerView videoView;
   private String playlistKey = "";
+  private boolean v1Muted = false;          // V1 (main video) ki awaaz band hai ya nahi
+  private Bitmap spkOnBmp, spkOffBmp;
+
+  private Bitmap speakerBitmap(boolean off) {
+    if (spkOnBmp == null) {
+      spkOnBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.speaker_icon);
+      spkOffBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.speaker_off_icon);
+    }
+    return off ? spkOffBmp : spkOnBmp;
+  }
+
+  private void toggleV1Mute() {
+    v1Muted = !v1Muted;
+    if (videoView != null) videoView.setVolume(v1Muted ? 0f : 1f);
+    toast(v1Muted ? "V1 ki awaaz band" : "V1 ki awaaz chalu");
+    if (tv != null) tv.invalidate();
+  }
   private boolean wasPlaying = false;
 
   private final List<VideoView> layerVideos = new ArrayList<>();
@@ -297,6 +314,8 @@ public class MainActivity extends Activity {
         mainOffY = 0f;
         mainScale = 1f;
         playlistKey = clipsSignature();
+        v1Muted = false;
+        videoView.setVolume(1f);
         applyTransforms();
         tv.invalidate();
       }
@@ -929,6 +948,13 @@ public class MainActivity extends Activity {
       return 0xFF8E24AA;
     }
 
+    private RectF spkRect() {
+      float sz = 0.028f * W;
+      float l = VX0 * W + 0.006f * W;
+      float b = rowBotPx(0) - 0.012f * H;
+      return new RectF(l, b - sz, l + sz, b);
+    }
+
     private void drawRowLabel(Canvas c, float vx0, int i, RowInfo ri) {
       float top = rowTopPx(i), bot = rowBotPx(i);
       if (bot < tracksTopPx() || top > H) return;
@@ -1142,6 +1168,17 @@ public class MainActivity extends Activity {
         drawRowLabel(c, vx0, 0, null);
       }
 
+      if (!clips.isEmpty()) {
+        Bitmap sb = speakerBitmap(v1Muted);
+        if (sb != null) {
+          RectF sr = spkRect();
+          p.setStyle(Paint.Style.FILL);
+          p.setColor(0x88000000);
+          c.drawCircle(sr.centerX(), sr.centerY(), sr.width() * 0.72f, p);
+          c.drawBitmap(sb, null, sr, null);
+        }
+      }
+
       c.restore();
 
       p.setStyle(Paint.Style.FILL);
@@ -1319,6 +1356,15 @@ public class MainActivity extends Activity {
       float y = e.getY();
 
       if (a == MotionEvent.ACTION_DOWN) {
+        if (!clips.isEmpty()) {
+          RectF sr = spkRect();
+          if (x >= sr.left - 0.01f * W && x <= sr.right + 0.01f * W
+              && y >= sr.top - 0.01f * H && y <= sr.bottom + 0.01f * H) {
+            mode = 0;
+            toggleV1Mute();
+            return true;
+          }
+        }
         if (expanded) {
           if (y < panelTop()) return false;
           if (y < toolbarB()) {
@@ -2896,6 +2942,7 @@ public class MainActivity extends Activity {
       o.put("canvasW", canvas != null ? canvas.getWidth() : 0);
       o.put("canvasH", canvas != null ? canvas.getHeight() : 0);
       o.put("totalMs", totalMs());
+      o.put("v1Muted", v1Muted);
       o.put("textPx", textOverlay != null ? textOverlay.getTextSize() : 0.05f * H);
       o.put("mainOffX", mainOffX);
       o.put("mainOffY", mainOffY);

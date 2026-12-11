@@ -183,6 +183,10 @@ public class MainPlayerView extends TextureView {
         return player.getPlayWhenReady() && st != Player.STATE_ENDED && st != Player.STATE_IDLE;
     }
 
+    public void setVolume(float v) {
+        player.setVolume(v);
+    }
+
     public void play() {
         player.setPlayWhenReady(true);
     }

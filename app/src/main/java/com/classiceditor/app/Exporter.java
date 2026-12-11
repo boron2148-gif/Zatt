@@ -108,15 +108,16 @@ public class Exporter {
 
         // awaaz: tabhi rakho jab V1 me use hone wali saari videos me awaaz ho
         note = "";
-        boolean keepAudio = true;
+        boolean keepAudio = !p.v1Muted;          // V1 mute ho to video ki apni awaaz nahi jaati
         boolean[] checked = new boolean[p.sources.size()];
         for (ProjectData.VClip c : p.clips) {
             int si = (c.srcIndex < 0 || c.srcIndex >= p.sources.size()) ? 0 : c.srcIndex;
             if (checked[si]) continue;
             checked[si] = true;
-            if (!hasAudio(ctx, p.sources.get(si))) keepAudio = false;
+            if (keepAudio && !hasAudio(ctx, p.sources.get(si))) keepAudio = false;
         }
-        if (!keepAudio) note = "Kuch video me awaaz nahi thi, isliye awaaz band rakhi";
+        if (p.v1Muted) note = "V1 ki awaaz band thi";
+        else if (!keepAudio) note = "Kuch video me awaaz nahi thi, isliye awaaz band rakhi";
 
         List<EditedMediaItem> items = new ArrayList<EditedMediaItem>();
         for (ProjectData.VClip c : p.clips) {
