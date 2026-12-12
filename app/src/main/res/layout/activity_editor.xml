@@ -4,174 +4,46 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <!-- your design picture -->
+    <!-- design picture (new layout) -->
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
         android:src="@drawable/editor_ui" />
 
-    <!-- video screen, timeline and time boxes are added here by the code -->
+    <!-- preview, timeline, time boxes, delete and the 10 buttons are added here by the code -->
     <FrameLayout
         android:id="@+id/overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- ===== ALL BUTTONS (invisible, placed on top of the picture) ===== -->
-    <LinearLayout
+    <!-- ===== BUTTONS: har ek ki jagah android:tag me (left,top,right,bottom) fraction ===== -->
+    <com.classiceditor.app.FractionLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal">
+        android:layout_height="match_parent">
 
-        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="290" />
+        <ImageView android:id="@+id/btnHome" android:tag="0.0188,0.0174,0.0758,0.1287" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:scaleType="fitCenter" android:padding="12dp" android:src="@drawable/home_icon" />
+        <ImageView android:id="@+id/btnMedia" android:tag="0.0813,0.0174,0.1375,0.1287" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:scaleType="fitCenter" android:padding="12dp" android:src="@drawable/media_icon" />
+        <ImageView android:id="@+id/btnMusic" android:tag="0.0188,0.1461,0.0758,0.2730" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:scaleType="fitCenter" android:padding="12dp" android:src="@drawable/music_icon" />
+        <ImageView android:id="@+id/btnLayer" android:tag="0.0813,0.1461,0.1375,0.2730" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:scaleType="fitCenter" android:padding="12dp" android:src="@drawable/layer_icon" />
+        <TextView android:id="@+id/btnFx" android:tag="0.0188,0.3443,0.0758,0.4713" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:gravity="center" android:text="FX" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="22sp" />
+        <TextView android:id="@+id/btnMic" android:tag="0.0813,0.3443,0.1375,0.4713" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:gravity="center" android:text="Mic" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="18sp" />
+        <TextView android:id="@+id/btnText" android:tag="0.0188,0.4904,0.0758,0.6070" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:gravity="center" android:text="Text" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="18sp" />
+        <ImageView android:id="@+id/btnPencil" android:tag="0.0813,0.4904,0.1375,0.6070" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:scaleType="fitCenter" android:padding="12dp" android:src="@drawable/pencil_icon" />
+        <ImageView android:id="@+id/btnUndo" android:tag="0.2210,0.5800,0.2450,0.6220" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:scaleType="fitCenter" android:padding="2dp" android:src="@drawable/undo_icon" />
+        <ImageView android:id="@+id/btnRedo" android:tag="0.2490,0.5800,0.2730,0.6220" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:scaleType="fitCenter" android:padding="2dp" android:src="@drawable/redo_icon" />
+        <ImageView android:id="@+id/btnExport" android:tag="0.9102,0.0243,0.9734,0.1670" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:scaleType="fitCenter" android:padding="14dp" android:src="@drawable/export_icon" />
+        <ImageView android:id="@+id/btnPlay" android:tag="0.9125,0.4817,0.9516,0.5687" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:scaleType="fitCenter" android:src="@drawable/play_icon" />
+        <ImageView android:tag="0.7700,0.0600,0.8080,0.5000" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/trim_strip" />
+        <TextView android:id="@+id/btnTrimLeft" android:tag="0.7700,0.0701,0.8080,0.1625" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:gravity="center" android:text="Trim L" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+        <TextView android:id="@+id/btnTrimRight" android:tag="0.7700,0.1660,0.8080,0.2730" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:gravity="center" android:text="Trim R" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+        <TextView android:id="@+id/btnSplit" android:tag="0.7700,0.2756,0.8080,0.3808" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:gravity="center" android:text="Split" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+        <TextView android:id="@+id/btnFreeze" android:tag="0.7700,0.3838,0.8080,0.4899" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:gravity="center" android:text="Freeze" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+        <TextView android:id="@+id/btnExpand" android:tag="0.0060,0.9250,0.0640,0.9900" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" android:gravity="center" android:text="▲" android:textColor="#FFFFFF" android:textSize="16sp" />
+        <View android:id="@+id/btnLayer2" android:tag="0,0,0.001,0.001" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" />
+        <View android:id="@+id/btnTrim" android:tag="0,0,0.001,0.001" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" />
+        <View android:id="@+id/btnKeyframe" android:tag="0,0,0.001,0.001" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" />
+        <View android:id="@+id/btnScreenshot" android:tag="0,0,0.001,0.001" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true" />
 
-        <!-- LEFT BAR -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="405"
-            android:orientation="vertical">
-
-            <View android:id="@+id/btnHome" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1530" android:clickable="true" />
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="190" />
-            <View android:id="@+id/btnUndo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1450" android:clickable="true" />
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="200" />
-            <View android:id="@+id/btnRedo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1570" android:clickable="true" />
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="230" />
-            <View android:id="@+id/btnKeyframe" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1490" android:clickable="true" />
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="230" />
-            <View android:id="@+id/btnScreenshot" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1470" android:clickable="true" />
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="266" />
-            <TextView
-                android:id="@+id/btnExpand"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1354"
-                android:clickable="true"
-                android:gravity="center"
-                android:text="▲"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp" />
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="20" />
-        </LinearLayout>
-
-        <!-- space before the Trim strip -->
-        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="6275" />
-
-        <!-- TRIM STRIP (always visible): Trim Left, Trim Right, Split, Freeze -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="367"
-            android:orientation="vertical">
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="887" />
-            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4073">
-                <ImageView
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/trim_strip" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
-                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="23" />
-                    <TextView android:id="@+id/btnTrimLeft" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="210" android:clickable="true" android:gravity="center" android:text="Trim L" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
-                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" />
-                    <TextView android:id="@+id/btnTrimRight" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="243" android:clickable="true" android:gravity="center" android:text="Trim R" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
-                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6" />
-                    <TextView android:id="@+id/btnSplit" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="239" android:clickable="true" android:gravity="center" android:text="Split" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
-                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="7" />
-                    <TextView android:id="@+id/btnFreeze" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="241" android:clickable="true" android:gravity="center" android:text="Freeze" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
-                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="23" />
-                </LinearLayout>
-            </FrameLayout>
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="5040" />
-        </LinearLayout>
-
-        <!-- space after the strip, before the right panel -->
-        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="116" />
-
-        <!-- RIGHT PANEL -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="2008"
-            android:orientation="vertical">
-
-            <!-- row 1: Trim, Media, Export -->
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1370" android:orientation="horizontal">
-                <View android:id="@+id/btnTrim" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="625" android:clickable="true" />
-                <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="31" />
-                <ImageView android:id="@+id/btnMedia" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="680" android:clickable="true" android:scaleType="fitCenter" android:padding="12dp" android:src="@drawable/media_icon" />
-                <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="24" />
-                <ImageView android:id="@+id/btnExport" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="648" android:clickable="true" android:scaleType="fitCenter" android:padding="12dp" android:src="@drawable/export_icon" />
-            </LinearLayout>
-
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="56" />
-
-            <!-- row 2: Music, FX, Mic -->
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1270" android:orientation="horizontal">
-                <ImageView android:id="@+id/btnMusic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="625" android:clickable="true" android:scaleType="fitCenter" android:padding="12dp" android:src="@drawable/music_icon" />
-                <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="31" />
-                <View android:id="@+id/btnFx" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="680" android:clickable="true" />
-                <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="24" />
-                <View android:id="@+id/btnMic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="648" android:clickable="true" />
-            </LinearLayout>
-
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="852" />
-
-            <!-- lower block -->
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2348" android:orientation="horizontal">
-
-                <!-- Text + Pencil -->
-                <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="625" android:orientation="vertical">
-                    <View android:id="@+id/btnText" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1130" android:clickable="true" />
-                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="52" />
-                    <ImageView android:id="@+id/btnPencil" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1166" android:clickable="true" android:scaleType="fitCenter" android:padding="12dp" android:src="@drawable/pencil_icon" />
-                </LinearLayout>
-
-                <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="47" />
-
-                <!-- Layer + Play -->
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1273"
-                    android:orientation="vertical">
-                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="32" />
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2177" android:orientation="horizontal">
-                        <!-- big Layer icon, left side of the tile -->
-                        <ImageView
-                            android:id="@+id/btnLayer"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="789"
-                            android:clickable="true"
-                            android:scaleType="fitCenter"
-                            android:paddingLeft="12dp"
-                            android:paddingRight="12dp"
-                            android:paddingTop="6dp"
-                            android:paddingBottom="30dp"
-                            android:src="@drawable/layer_icon" />
-                        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="484" android:orientation="vertical">
-                            <View android:id="@+id/btnLayer2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1100" android:clickable="true" />
-                            <ImageView
-                                android:id="@+id/btnPlay"
-                                android:layout_width="match_parent"
-                                android:layout_height="0dp"
-                                android:layout_weight="1077"
-                                android:clickable="true"
-                                android:scaleType="fitCenter"
-                                android:src="@drawable/play_icon" />
-                        </LinearLayout>
-                    </LinearLayout>
-                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="139" />
-                </LinearLayout>
-
-                <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="63" />
-            </LinearLayout>
-
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4104" />
-        </LinearLayout>
-
-        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="539" />
-    </LinearLayout>
+    </com.classiceditor.app.FractionLayout>
 </FrameLayout>
