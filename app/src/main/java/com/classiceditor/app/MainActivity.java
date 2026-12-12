@@ -270,7 +270,7 @@ public class MainActivity extends Activity {
     ppm = 0.09f * W / 1000f;
 
     box = new FrameLayout(this);
-    place(box, 0.150f, 0.0f, 0.648f, 0.578f);
+    place(box, 0.2172f, 0.0052f, 0.6781f, 0.5843f);
     box.setBackgroundColor(0xFF000000);
 
     canvas = new FrameLayout(this);
@@ -353,12 +353,14 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams.MATCH_PARENT,
         FrameLayout.LayoutParams.MATCH_PARENT));
 
-    timeText = makeText(0xFFB71C1C, 0xFFFFFFFF, 0.598f, 0.632f);
-    place(timeText, 0.410f, 0.598f, 0.500f, 0.632f);
+    timeText = makeText(0xFFB71C1C, 0xFFFFFFFF, 0.596f, 0.630f);
+    roundPill(timeText, 0xFFB71C1C);
+    place(timeText, 0.410f, 0.596f, 0.500f, 0.630f);
     timeText.setText(fmt(0));
 
-    endText = makeText(0xFF696C66, 0xFFFFFFFF, 0.610f, 0.645f);
-    place(endText, 0.890f, 0.610f, 0.978f, 0.645f);
+    endText = makeText(0xFF696C66, 0xFFFFFFFF, 0.604f, 0.638f);
+    roundPill(endText, 0xFF696C66);
+    place(endText, 0.890f, 0.604f, 0.978f, 0.638f);
     endText.setText(fmt(0));
 
     playIcon = (ImageView) findViewById(R.id.btnPlay);
@@ -380,14 +382,9 @@ public class MainActivity extends Activity {
       public void onClick(View v) { goHome(); }
     });
 
-    addIcon(R.drawable.home_icon, 0.04925f, 0.0765f);
-    addIcon(R.drawable.undo_icon, 0.04925f, 0.2445f);
-    addIcon(R.drawable.redo_icon, 0.04925f, 0.4155f);
-    addIcon(R.drawable.keyframe_icon, 0.04925f, 0.5915f);
-    addIcon(R.drawable.screenshot_icon, 0.04925f, 0.7625f);
 
     aspectBtn = makeText(0xAA000000, 0xFFFFFFFF, 0.01f, 0.06f);
-    place(aspectBtn, 0.082f, 0.01f, 0.142f, 0.06f);
+    place(aspectBtn, 0.222f, 0.012f, 0.282f, 0.062f);
     aspectBtn.setText("16:9");
     aspectBtn.setOnClickListener(new View.OnClickListener() {
       @Override
@@ -395,7 +392,7 @@ public class MainActivity extends Activity {
     });
     TextView deleteBtn = makeText(0xFFE53935, 0xFFFFFFFF, 0.523f, 0.580f);
     deleteBtn.setText("Delete");
-    place(deleteBtn, 0.678f, 0.523f, 0.739f, 0.580f);
+    place(deleteBtn, 0.766f, 0.522f, 0.836f, 0.584f);
     deleteBtn.setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) {
@@ -409,7 +406,7 @@ public class MainActivity extends Activity {
       }
     });
     ButtonStrip leftStrip = new ButtonStrip(this);
-    place(leftStrip, 0.081f, 0.187f, 0.124f, 0.558f);
+    place(leftStrip, 0.1495f, 0.052f, 0.2055f, 0.602f);
     findViewById(R.id.btnUndo).setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) { undo(); }
@@ -784,7 +781,7 @@ public class MainActivity extends Activity {
         tv.scrollY = 0;
 
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
-        lp.height = (int) ((e ? 0.42f : 0.578f) * H);
+        lp.height = (int) ((e ? 0.42f : 0.5791f) * H);
         box.setLayoutParams(lp);
 
         int[] o = new int[2];
@@ -3171,6 +3168,13 @@ public class MainActivity extends Activity {
         toast("Image layer add ho gayi (screen par drag/resize karein)");
       }
     }
+  }
+
+  private void roundPill(TextView t, int color) {
+    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+    g.setColor(color);
+    g.setCornerRadius(0.02f * H);
+    t.setBackground(g);
   }
 
   private TextView makeText(int bg, int fg, float top, float bottom) {

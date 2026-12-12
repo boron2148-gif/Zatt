@@ -61,6 +61,7 @@ public class LayerPopup {
         ImageView frame = new ImageView(context);
         frame.setImageResource(R.drawable.layer_popup_bg);
         frame.setScaleType(ImageView.ScaleType.FIT_XY);
+        frame.setScaleX(-1f);   // tail ab left (Layers button) ki taraf
         root.addView(frame, new FrameLayout.LayoutParams(pw, ph));
 
         root.addView(slot("Video", 0.135f, 1f, pw, ph, new Runnable() {
@@ -76,7 +77,7 @@ public class LayerPopup {
         }));
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
-        lp.leftMargin = (int) (0.719f * W);
+        lp.leftMargin = (int) (0.212f * W);
         lp.topMargin = 0;
         overlay.addView(root, lp);
         root.bringToFront();
