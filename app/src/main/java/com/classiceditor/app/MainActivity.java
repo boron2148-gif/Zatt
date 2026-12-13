@@ -147,6 +147,19 @@ public class MainActivity extends Activity {
   private FrameLayout canvas;      // 16:9 / 9:16 frame, always centered in box
   private MainPlayerView videoView;
   private String playlistKey = "";
+  private ImageView delBtn;
+  private int delState = -1;
+
+  // select kiya ho to Delete jalta hai (laal), warna bujha hua
+  private void updateDeleteBtn() {
+    if (delBtn == null) return;
+    boolean on = !clips.isEmpty() && (selOverlay != null || sel >= 0);
+    int st = on ? 1 : 0;
+    if (st == delState) return;
+    delState = st;
+    delBtn.setImageResource(on ? R.drawable.delete_on : R.drawable.delete_off);
+  }
+
   private boolean v1Muted = false;          // V1 (main video) ki awaaz band hai ya nahi
   private Bitmap spkOnBmp, spkOffBmp;
 
@@ -353,9 +366,9 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams.MATCH_PARENT,
         FrameLayout.LayoutParams.MATCH_PARENT));
 
-    timeText = makeText(0xFFB71C1C, 0xFFFFFFFF, 0.596f, 0.630f);
+    timeText = makeText(0xFFB71C1C, 0xFFFFFFFF, 0.612f, 0.646f);
     roundPill(timeText, 0xFFB71C1C);
-    place(timeText, 0.410f, 0.596f, 0.500f, 0.630f);
+    place(timeText, 0.410f, 0.612f, 0.500f, 0.646f);
     timeText.setText(fmt(0));
 
     endText = makeText(0xFF696C66, 0xFFFFFFFF, 0.604f, 0.638f);
@@ -390,10 +403,8 @@ public class MainActivity extends Activity {
       @Override
       public void onClick(View v) { setAspect(aspect > 1f ? 9f / 16f : 16f / 9f); }
     });
-    TextView deleteBtn = makeText(0xFFE53935, 0xFFFFFFFF, 0.523f, 0.580f);
-    deleteBtn.setText("Delete");
-    place(deleteBtn, 0.766f, 0.522f, 0.836f, 0.584f);
-    deleteBtn.setOnClickListener(new View.OnClickListener() {
+    delBtn = (ImageView) findViewById(R.id.btnDelete);
+    delBtn.setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) {
         if (clips.isEmpty()) {
@@ -405,6 +416,7 @@ public class MainActivity extends Activity {
         }
       }
     });
+    updateDeleteBtn();
     ButtonStrip leftStrip = new ButtonStrip(this);
     place(leftStrip, 0.1495f, 0.052f, 0.2055f, 0.602f);
     findViewById(R.id.btnUndo).setOnClickListener(new View.OnClickListener() {
@@ -470,10 +482,7 @@ public class MainActivity extends Activity {
     View.OnClickListener layerClick = new View.OnClickListener() {
       @Override
       public void onClick(View v) {
-        new LayerPopup(MainActivity.this, (FrameLayout) findViewById(android.R.id.content), W, H, new LayerPopup.Listener() {
-          @Override public void onVideoLayer() { pickLayer("video/*", PICK_LAYER_VIDEO); }
-          @Override public void onImageLayer() { pickLayer("image/*", PICK_IMAGE); }
-        }).show();
+        openLayerPopup();
       }
     };
     findViewById(R.id.btnLayer).setOnClickListener(layerClick);
@@ -1180,7 +1189,7 @@ public class MainActivity extends Activity {
 
       p.setStyle(Paint.Style.FILL);
       p.setColor(0xFFE53935);
-      float pt = expanded ? toolbarB() : 0.637f * H;
+      float pt = expanded ? toolbarB() : 0.653f * H;
       c.drawRect(phx - 0.0016f * W, pt, phx + 0.0016f * W, H, p);
 
       float capW = 0.011f * W;
@@ -1639,7 +1648,20 @@ public class MainActivity extends Activity {
   private static final int STRIP_VISIBLE = 5;
 
   // Yahan har button ka kaam likhna hai (index 0 se 9)
+  private void openLayerPopup() {
+    new LayerPopup(MainActivity.this, (FrameLayout) findViewById(android.R.id.content), W, H, new LayerPopup.Listener() {
+      @Override public void onVideoLayer() { pickLayer("video/*", PICK_LAYER_VIDEO); }
+      @Override public void onImageLayer() { pickLayer("image/*", PICK_IMAGE); }
+    }).show();
+  }
+
+  private Bitmap layerIconBmp;
+
   private void onStripButton(int index) {
+    if (index == 0) {          // button 1 = Layers
+      openLayerPopup();
+      return;
+    }
     toast("Button " + (index + 1) + " (abhi kaam tay nahi)");
   }
 
@@ -1683,7 +1705,19 @@ public class MainActivity extends Activity {
         }
         sp.setStyle(Paint.Style.FILL);
         sp.setColor(0xFFFFFFFF);
-        c.drawText(String.valueOf(i + 1), w / 2f, top + ch / 2f + sp.getTextSize() * 0.35f, sp);
+        if (i == 0) {
+          if (layerIconBmp == null) {
+            layerIconBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.layer_icon);
+          }
+          if (layerIconBmp != null) {
+            float sz = Math.min(w, ch) * 0.62f;
+            RectF dst = new RectF(w / 2f - sz / 2f, top + ch / 2f - sz / 2f,
+                w / 2f + sz / 2f, top + ch / 2f + sz / 2f);
+            c.drawBitmap(layerIconBmp, null, dst, null);
+          }
+        } else {
+          c.drawText(String.valueOf(i + 1), w / 2f, top + ch / 2f + sp.getTextSize() * 0.35f, sp);
+        }
       }
       if (maxScroll() > 0f) {
         float barH = getHeight() * STRIP_VISIBLE / (float) STRIP_COUNT;
@@ -1847,6 +1881,7 @@ public class MainActivity extends Activity {
   }
 
   private void updateTimeline() {
+    updateDeleteBtn();
     updatePlayIcon();
     if (videoView == null || clips.isEmpty()) return;
     if ((++histTick & 3) == 0) commitHistory();
