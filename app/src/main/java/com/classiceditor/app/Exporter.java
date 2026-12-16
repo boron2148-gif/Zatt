@@ -21,6 +21,7 @@ import androidx.media3.effect.BitmapOverlay;
 import androidx.media3.effect.OverlayEffect;
 import androidx.media3.effect.OverlaySettings;
 import androidx.media3.effect.Presentation;
+import androidx.media3.effect.ScaleAndRotateTransformation;
 import androidx.media3.effect.TextureOverlay;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.DefaultEncoderFactory;
@@ -51,7 +52,7 @@ import java.util.TreeMap;
 import java.util.List;
 
 /**
- * Render (Step 6): V1 ke clips + awaaz + music + image layers + text.
+ * Render (Step 6): V1 ke clips + awaaz + music + image layers + text + rotate/flip.
  * Video layers, effects, fps, music ka volume aur zoom/move abhi nahi lagte (agle steps).
  */
 public class Exporter {
@@ -133,6 +134,12 @@ public class Exporter {
                     .build();
             List<AudioProcessor> noAudio = new ArrayList<AudioProcessor>();
             List<Effect> video = new ArrayList<Effect>();
+            if (p.mainRot != 0f || p.mainFlipH) {                 // rotate / flip (Media3 ghadi ki ulti disha me ginta hai)
+                video.add(new ScaleAndRotateTransformation.Builder()
+                        .setScale(p.mainFlipH ? -1f : 1f, 1f)
+                        .setRotationDegrees(-p.mainRot)
+                        .build());
+            }
             video.add(Presentation.createForWidthAndHeight(outW, outH, Presentation.LAYOUT_SCALE_TO_FIT));
             items.add(new EditedMediaItem.Builder(mi)
                     .setRemoveAudio(!keepAudio)

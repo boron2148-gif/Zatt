@@ -51,6 +51,8 @@ public class ProjectData {
     }
 
     public float aspect = 16f / 9f;
+    public float mainRot;                      // V1 ka rotation (degree)
+    public boolean mainFlipH;                  // V1 left-right ulta
     public boolean v1Muted;                    // V1 ki awaaz band hai
     public float textPx;                       // preview me text ka size (pixel)
     public int canvasW, canvasH;               // preview canvas ka size (offX/offY isi ke hisaab se)
@@ -112,6 +114,8 @@ public class ProjectData {
             p.canvasH = o.optInt("canvasH", 0);
             p.textPx = (float) o.optDouble("textPx", 0);
             p.v1Muted = o.optBoolean("v1Muted", false);
+            p.mainRot = (float) o.optDouble("mainRot", 0);
+            p.mainFlipH = o.optBoolean("mainFlipH", false);
             p.mainOffX = (float) o.optDouble("mainOffX", 0);
             p.mainOffY = (float) o.optDouble("mainOffY", 0);
             p.mainScale = (float) o.optDouble("mainScale", 1);

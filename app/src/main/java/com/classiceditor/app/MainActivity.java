@@ -189,6 +189,8 @@ public class MainActivity extends Activity {
   private String activeImageUri = null;
 
   private float mainOffX = 0f, mainOffY = 0f, mainScale = 1f;
+  private float mainRot = 0f;            // V1 video ka rotation (degree, -180 se 180)
+  private boolean mainFlip = false;       // V1 video left-right ulta
 
   private int lastSeekTarget = -1;
   private long lastSeekTimeMs = 0L;
@@ -326,6 +328,8 @@ public class MainActivity extends Activity {
         mainOffX = 0f;
         mainOffY = 0f;
         mainScale = 1f;
+        mainRot = 0f;
+        mainFlip = false;
         playlistKey = clipsSignature();
         v1Muted = false;
         videoView.setVolume(1f);
@@ -520,12 +524,26 @@ public class MainActivity extends Activity {
     return null;
   }
 
+  // ghumane ke baad poori video canvas ke andar aa jaye, isliye chhota karna
+  private float rotationFit() {
+    if (videoView == null || canvas == null || Math.abs(mainRot) < 0.01f) return 1f;
+    float vw = videoView.getWidth(), vh = videoView.getHeight();
+    float cw = canvas.getWidth(), ch = canvas.getHeight();
+    if (vw <= 0 || vh <= 0 || cw <= 0 || ch <= 0) return 1f;
+    double rad = Math.toRadians(mainRot);
+    float bw = (float) (Math.abs(vw * Math.cos(rad)) + Math.abs(vh * Math.sin(rad)));
+    float bh = (float) (Math.abs(vw * Math.sin(rad)) + Math.abs(vh * Math.cos(rad)));
+    return Math.max(0.05f, Math.min(1f, Math.min(cw / bw, ch / bh)));
+  }
+
   private void applyTransforms() {
     if (videoView != null) {
       videoView.setTranslationX(mainOffX);
       videoView.setTranslationY(mainOffY);
-      videoView.setScaleX(mainScale);
-      videoView.setScaleY(mainScale);
+      float fit = rotationFit();
+      videoView.setRotation(mainRot);
+      videoView.setScaleX(mainScale * fit * (mainFlip ? -1f : 1f));
+      videoView.setScaleY(mainScale * fit);
     }
 
     for (Project.Track track : project.tracks) {
@@ -1648,6 +1666,157 @@ public class MainActivity extends Activity {
   private static final int STRIP_VISIBLE = 5;
 
   // Yahan har button ka kaam likhna hai (index 0 se 9)
+  // ================= Rotate panel (button 2) =================
+  private RotatePanel rotatePanel;
+
+  private void setMainRotation(float deg, boolean flip) {
+    while (deg > 180f) deg -= 360f;
+    while (deg < -180f) deg += 360f;
+    mainRot = deg;
+    mainFlip = flip;
+    applyTransforms();
+    if (tv != null) tv.invalidate();
+  }
+
+  private void openRotatePanel() {
+    if (clips.isEmpty()) {
+      toast("Pehle Media se video chuno");
+      return;
+    }
+    if (rotatePanel != null) return;
+    FrameLayout host = (FrameLayout) findViewById(android.R.id.content);
+    rotatePanel = new RotatePanel(this);
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+        (int) (0.2235f * W), (int) (0.579f * H));
+    lp.leftMargin = (int) (0.7523f * W);
+    lp.topMargin = (int) (0.0209f * H);
+    host.addView(rotatePanel, lp);
+  }
+
+  private void closeRotatePanel() {
+    if (rotatePanel == null) return;
+    ((FrameLayout) rotatePanel.getParent()).removeView(rotatePanel);
+    rotatePanel = null;
+  }
+
+  private class RotatePanel extends View {
+    private final Bitmap art;
+    private final Paint pp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int holdDir = 0;
+    private boolean dragging = false;
+    private final Runnable repeatRun = new Runnable() {
+      @Override
+      public void run() {
+        if (holdDir != 0) {
+          step(holdDir);
+          handler.postDelayed(this, 60);
+        }
+      }
+    };
+
+    RotatePanel(Context c) {
+      super(c);
+      art = android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.rotate_panel);
+    }
+
+    private boolean in(float x, float y, float l, float t, float r, float b) {
+      float fx = x / getWidth(), fy = y / getHeight();
+      return fx >= l && fx <= r && fy >= t && fy <= b;
+    }
+
+    private void step(int d) {
+      float a = Math.round(mainRot) + d;
+      if (a > 180f) a = 180f;
+      if (a < -180f) a = -180f;
+      setMainRotation(a, mainFlip);
+      invalidate();
+    }
+
+    private void fromX(float x) {
+      float t = (x / getWidth() - 0.196f) / (0.794f - 0.196f);
+      t = Math.max(0f, Math.min(1f, t));
+      setMainRotation(Math.round(t * 360f - 180f), mainFlip);
+      invalidate();
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+      float w = getWidth(), h = getHeight();
+      if (art != null) c.drawBitmap(art, null, new RectF(0, 0, w, h), null);
+
+      // angle ka number (indicator box me)
+      pp.setStyle(Paint.Style.FILL);
+      pp.setColor(0xFFFFFFFF);
+      pp.setTextAlign(Paint.Align.CENTER);
+      pp.setTextSize(h * 0.055f);
+      c.drawText(String.valueOf(Math.round(mainRot)), w * 0.3085f, h * 0.705f + h * 0.02f, pp);
+
+      // minus / plus
+      float cy = h * 0.86f;
+      float r = w * 0.055f;
+      pp.setColor(0xFFBDBDBD);
+      c.drawCircle(w * 0.124f, cy, r, pp);
+      c.drawCircle(w * 0.876f, cy, r, pp);
+      pp.setColor(0xFFFFFFFF);
+      pp.setStrokeWidth(w * 0.016f);
+      c.drawLine(w * 0.124f - r * 0.5f, cy, w * 0.124f + r * 0.5f, cy, pp);
+      c.drawLine(w * 0.876f - r * 0.5f, cy, w * 0.876f + r * 0.5f, cy, pp);
+      c.drawLine(w * 0.876f, cy - r * 0.5f, w * 0.876f, cy + r * 0.5f, pp);
+
+      // slider
+      float x0 = w * 0.196f, x1 = w * 0.794f;
+      float tx = x0 + (Math.round(mainRot) + 180f) / 360f * (x1 - x0);
+      pp.setStrokeWidth(Math.max(2f, w * 0.005f));
+      pp.setColor(0xFFDDDDDD);
+      c.drawLine(x0, cy, x1, cy, pp);
+      pp.setStrokeWidth(w * 0.018f);
+      pp.setColor(0xFF1FA89A);
+      c.drawLine(x0, cy, tx, cy, pp);
+      c.drawCircle(tx, cy, w * 0.04f, pp);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+      float x = e.getX(), y = e.getY();
+      int a = e.getActionMasked();
+      if (a == MotionEvent.ACTION_DOWN) {
+        if (in(x, y, 0.851f, 0.032f, 0.963f, 0.129f)) {                         // cancel / band
+          closeRotatePanel();
+        } else if (in(x, y, 0.0654f, 0.0317f, 0.199f, 0.1493f)) {               // reset
+          setMainRotation(0f, false);
+          invalidate();
+        } else if (in(x, y, 0.084f, 0.317f, 0.304f, 0.55f)) {                   // left
+          setMainRotation(mainRot - 90f, mainFlip);
+          invalidate();
+        } else if (in(x, y, 0.353f, 0.317f, 0.589f, 0.55f)) {                   // right
+          setMainRotation(mainRot + 90f, mainFlip);
+          invalidate();
+        } else if (in(x, y, 0.639f, 0.317f, 0.927f, 0.55f)) {                   // horizontal flip
+          setMainRotation(mainRot, !mainFlip);
+          invalidate();
+        } else if (in(x, y, 0.05f, 0.80f, 0.19f, 0.92f)) {                      // minus: 1 kam
+          holdDir = -1;
+          step(-1);
+          handler.postDelayed(repeatRun, 400);
+        } else if (in(x, y, 0.80f, 0.80f, 0.95f, 0.92f)) {                      // plus: 1 zyada
+          holdDir = 1;
+          step(1);
+          handler.postDelayed(repeatRun, 400);
+        } else if (in(x, y, 0.17f, 0.78f, 0.82f, 0.94f)) {                      // slider
+          dragging = true;
+          fromX(x);
+        }
+      } else if (a == MotionEvent.ACTION_MOVE) {
+        if (dragging) fromX(x);
+      } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+        holdDir = 0;
+        dragging = false;
+        handler.removeCallbacks(repeatRun);
+      }
+      return true;
+    }
+  }
+
   private void openLayerPopup() {
     new LayerPopup(MainActivity.this, (FrameLayout) findViewById(android.R.id.content), W, H, new LayerPopup.Listener() {
       @Override public void onVideoLayer() { pickLayer("video/*", PICK_LAYER_VIDEO); }
@@ -1655,11 +1824,15 @@ public class MainActivity extends Activity {
     }).show();
   }
 
-  private Bitmap layerIconBmp;
+  private Bitmap layerIconBmp, rotateIconBmp;
 
   private void onStripButton(int index) {
     if (index == 0) {          // button 1 = Layers
       openLayerPopup();
+      return;
+    }
+    if (index == 1) {          // button 2 = Rotate
+      openRotatePanel();
       return;
     }
     toast("Button " + (index + 1) + " (abhi kaam tay nahi)");
@@ -1705,15 +1878,17 @@ public class MainActivity extends Activity {
         }
         sp.setStyle(Paint.Style.FILL);
         sp.setColor(0xFFFFFFFF);
-        if (i == 0) {
+        if (i == 0 || i == 1) {
           if (layerIconBmp == null) {
             layerIconBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.layer_icon);
+            rotateIconBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.rotate_icon);
           }
-          if (layerIconBmp != null) {
+          Bitmap ib = (i == 0) ? layerIconBmp : rotateIconBmp;
+          if (ib != null) {
             float sz = Math.min(w, ch) * 0.62f;
             RectF dst = new RectF(w / 2f - sz / 2f, top + ch / 2f - sz / 2f,
                 w / 2f + sz / 2f, top + ch / 2f + sz / 2f);
-            c.drawBitmap(layerIconBmp, null, dst, null);
+            c.drawBitmap(ib, null, dst, null);
           }
         } else {
           c.drawText(String.valueOf(i + 1), w / 2f, top + ch / 2f + sp.getTextSize() * 0.35f, sp);
@@ -2524,7 +2699,8 @@ public class MainActivity extends Activity {
   private static class State {
     final ArrayList<int[]> clips = new ArrayList<int[]>();
     final ArrayList<ArrayList<Project.Clip>> tracks = new ArrayList<ArrayList<Project.Clip>>();
-    float mainOffX, mainOffY, mainScale;
+    float mainOffX, mainOffY, mainScale, mainRot;
+    boolean mainFlip;
   }
 
   private final ArrayList<State> undoStack = new ArrayList<State>();
@@ -2559,6 +2735,8 @@ public class MainActivity extends Activity {
     s.mainOffX = mainOffX;
     s.mainOffY = mainOffY;
     s.mainScale = mainScale;
+    s.mainRot = mainRot;
+    s.mainFlip = mainFlip;
     return s;
   }
 
@@ -2580,7 +2758,7 @@ public class MainActivity extends Activity {
       }
     }
     b.append('#').append(s.mainOffX).append(',').append(s.mainOffY)
-    .append(',').append(s.mainScale);
+    .append(',').append(s.mainScale).append(',').append(s.mainRot).append(',').append(s.mainFlip);
     return b.toString();
   }
 
@@ -2614,6 +2792,8 @@ public class MainActivity extends Activity {
     mainOffX = s.mainOffX;
     mainOffY = s.mainOffY;
     mainScale = s.mainScale;
+    mainRot = s.mainRot;
+    mainFlip = s.mainFlip;
     sel = -1;
     selOverlay = null;
     switchingToClip = -1;
@@ -2979,6 +3159,8 @@ public class MainActivity extends Activity {
       o.put("mainOffX", mainOffX);
       o.put("mainOffY", mainOffY);
       o.put("mainScale", mainScale);
+      o.put("mainRot", mainRot);
+      o.put("mainFlipH", mainFlip);
       org.json.JSONArray ca = new org.json.JSONArray();
       for (int[] c : clips) {
         org.json.JSONArray a = new org.json.JSONArray();
@@ -3039,6 +3221,10 @@ public class MainActivity extends Activity {
 
   @Override
   public void onBackPressed() {
+    if (rotatePanel != null) {
+      closeRotatePanel();
+      return;
+    }
     goHome();
   }
 
@@ -3120,6 +3306,8 @@ public class MainActivity extends Activity {
       mainOffX = 0f;
       mainOffY = 0f;
       mainScale = 1f;
+      mainRot = 0f;
+      mainFlip = false;
 
       videoUri = data.getData();
       playlistKey = "";
