@@ -335,7 +335,15 @@ public class MainActivity extends Activity {
       }
     });
     updateDeleteBtn();
-    ButtonStrip leftStrip = new ButtonStrip(this);
+    Bitmap[] stripIcons = new Bitmap[ButtonStrip.COUNT];
+    stripIcons[0] = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.layer_icon);
+    stripIcons[1] = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.rotate_icon);
+    ButtonStrip leftStrip = new ButtonStrip(this, new ButtonStrip.Listener() {
+      @Override
+      public void onButton(int index) {
+        onStripButton(index);
+      }
+    }, stripIcons);
     place(leftStrip, 0.1495f, 0.052f, 0.2055f, 0.602f);
     findViewById(R.id.btnUndo).setOnClickListener(new View.OnClickListener() {
       @Override
@@ -1576,8 +1584,6 @@ public class MainActivity extends Activity {
   private static final long LANE_HOLD_MS = 2000L;   // neeche ki row me jaane ke liye kitni der rukna hai
   private long blockedSince = 0L;
 
-  private static final int STRIP_COUNT = 10;
-  private static final int STRIP_VISIBLE = 5;
 
   // Yahan har button ka kaam likhna hai (index 0 se 9)
   // ================= Rotate panel (button 2) =================
@@ -1599,7 +1605,12 @@ public class MainActivity extends Activity {
     }
     if (rotatePanel != null) return;
     FrameLayout host = (FrameLayout) findViewById(android.R.id.content);
-    rotatePanel = new RotatePanel(this);
+    rotatePanel = new RotatePanel(this, new RotatePanel.Host() {
+      @Override public float angle() { return mainRot; }
+      @Override public boolean flipped() { return mainFlip; }
+      @Override public void apply(float degrees, boolean flip) { setMainRotation(degrees, flip); }
+      @Override public void close() { closeRotatePanel(); }
+    });
     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
         (int) (0.2235f * W), (int) (0.579f * H));
     lp.leftMargin = (int) (0.7523f * W);
@@ -1613,124 +1624,6 @@ public class MainActivity extends Activity {
     rotatePanel = null;
   }
 
-  private class RotatePanel extends View {
-    private final Bitmap art;
-    private final Paint pp = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private int holdDir = 0;
-    private boolean dragging = false;
-    private final Runnable repeatRun = new Runnable() {
-      @Override
-      public void run() {
-        if (holdDir != 0) {
-          step(holdDir);
-          handler.postDelayed(this, 60);
-        }
-      }
-    };
-
-    RotatePanel(Context c) {
-      super(c);
-      art = android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.rotate_panel);
-    }
-
-    private boolean in(float x, float y, float l, float t, float r, float b) {
-      float fx = x / getWidth(), fy = y / getHeight();
-      return fx >= l && fx <= r && fy >= t && fy <= b;
-    }
-
-    private void step(int d) {
-      float a = Math.round(mainRot) + d;
-      if (a > 180f) a = 180f;
-      if (a < -180f) a = -180f;
-      setMainRotation(a, mainFlip);
-      invalidate();
-    }
-
-    private void fromX(float x) {
-      float t = (x / getWidth() - 0.196f) / (0.794f - 0.196f);
-      t = Math.max(0f, Math.min(1f, t));
-      setMainRotation(Math.round(t * 360f - 180f), mainFlip);
-      invalidate();
-    }
-
-    @Override
-    protected void onDraw(Canvas c) {
-      float w = getWidth(), h = getHeight();
-      if (art != null) c.drawBitmap(art, null, new RectF(0, 0, w, h), null);
-
-      // angle ka number (indicator box me)
-      pp.setStyle(Paint.Style.FILL);
-      pp.setColor(0xFFFFFFFF);
-      pp.setTextAlign(Paint.Align.CENTER);
-      pp.setTextSize(h * 0.055f);
-      c.drawText(String.valueOf(Math.round(mainRot)), w * 0.3085f, h * 0.705f + h * 0.02f, pp);
-
-      // minus / plus
-      float cy = h * 0.86f;
-      float r = w * 0.055f;
-      pp.setColor(0xFFBDBDBD);
-      c.drawCircle(w * 0.124f, cy, r, pp);
-      c.drawCircle(w * 0.876f, cy, r, pp);
-      pp.setColor(0xFFFFFFFF);
-      pp.setStrokeWidth(w * 0.016f);
-      c.drawLine(w * 0.124f - r * 0.5f, cy, w * 0.124f + r * 0.5f, cy, pp);
-      c.drawLine(w * 0.876f - r * 0.5f, cy, w * 0.876f + r * 0.5f, cy, pp);
-      c.drawLine(w * 0.876f, cy - r * 0.5f, w * 0.876f, cy + r * 0.5f, pp);
-
-      // slider
-      float x0 = w * 0.196f, x1 = w * 0.794f;
-      float tx = x0 + (Math.round(mainRot) + 180f) / 360f * (x1 - x0);
-      pp.setStrokeWidth(Math.max(2f, w * 0.005f));
-      pp.setColor(0xFFDDDDDD);
-      c.drawLine(x0, cy, x1, cy, pp);
-      pp.setStrokeWidth(w * 0.018f);
-      pp.setColor(0xFF1FA89A);
-      c.drawLine(x0, cy, tx, cy, pp);
-      c.drawCircle(tx, cy, w * 0.04f, pp);
-    }
-
-    @Override
-    public boolean onTouchEvent(MotionEvent e) {
-      float x = e.getX(), y = e.getY();
-      int a = e.getActionMasked();
-      if (a == MotionEvent.ACTION_DOWN) {
-        if (in(x, y, 0.851f, 0.032f, 0.963f, 0.129f)) {                         // cancel / band
-          closeRotatePanel();
-        } else if (in(x, y, 0.0654f, 0.0317f, 0.199f, 0.1493f)) {               // reset
-          setMainRotation(0f, false);
-          invalidate();
-        } else if (in(x, y, 0.084f, 0.317f, 0.304f, 0.55f)) {                   // left
-          setMainRotation(mainRot - 90f, mainFlip);
-          invalidate();
-        } else if (in(x, y, 0.353f, 0.317f, 0.589f, 0.55f)) {                   // right
-          setMainRotation(mainRot + 90f, mainFlip);
-          invalidate();
-        } else if (in(x, y, 0.639f, 0.317f, 0.927f, 0.55f)) {                   // horizontal flip
-          setMainRotation(mainRot, !mainFlip);
-          invalidate();
-        } else if (in(x, y, 0.05f, 0.80f, 0.19f, 0.92f)) {                      // minus: 1 kam
-          holdDir = -1;
-          step(-1);
-          handler.postDelayed(repeatRun, 400);
-        } else if (in(x, y, 0.80f, 0.80f, 0.95f, 0.92f)) {                      // plus: 1 zyada
-          holdDir = 1;
-          step(1);
-          handler.postDelayed(repeatRun, 400);
-        } else if (in(x, y, 0.17f, 0.78f, 0.82f, 0.94f)) {                      // slider
-          dragging = true;
-          fromX(x);
-        }
-      } else if (a == MotionEvent.ACTION_MOVE) {
-        if (dragging) fromX(x);
-      } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-        holdDir = 0;
-        dragging = false;
-        handler.removeCallbacks(repeatRun);
-      }
-      return true;
-    }
-  }
-
   private void openLayerPopup() {
     new LayerPopup(MainActivity.this, (FrameLayout) findViewById(android.R.id.content), W, H, new LayerPopup.Listener() {
       @Override public void onVideoLayer() { pickLayer("video/*", PICK_LAYER_VIDEO); }
@@ -1738,7 +1631,6 @@ public class MainActivity extends Activity {
     }).show();
   }
 
-  private Bitmap layerIconBmp, rotateIconBmp;
 
   private void onStripButton(int index) {
     if (index == 0) {          // button 1 = Layers
@@ -1750,110 +1642,6 @@ public class MainActivity extends Activity {
       return;
     }
     toast("Button " + (index + 1) + " (abhi kaam tay nahi)");
-  }
-
-  private class ButtonStrip extends View {
-    private final Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private float scroll = 0f;
-    private float downY, lastY;
-    private boolean moved = false;
-    private int pressed = -1;
-
-    ButtonStrip(Context c) {
-      super(c);
-    }
-
-    private float cellH() {
-      return getHeight() / (float) STRIP_VISIBLE;
-    }
-
-    private float maxScroll() {
-      return Math.max(0f, cellH() * (STRIP_COUNT - STRIP_VISIBLE));
-    }
-
-    private int indexAt(float y) {
-      int i = (int) ((y + scroll) / cellH());
-      return (i < 0 || i >= STRIP_COUNT) ? -1 : i;
-    }
-
-    @Override
-    protected void onDraw(Canvas c) {
-      float ch = cellH();
-      float w = getWidth();
-      sp.setTextAlign(Paint.Align.CENTER);
-      sp.setTextSize(Math.min(w * 0.5f, ch * 0.45f));
-      for (int i = 0; i < STRIP_COUNT; i++) {
-        float top = i * ch - scroll;
-        if (top + ch < 0 || top > getHeight()) continue;
-        if (i == pressed) {
-          sp.setStyle(Paint.Style.FILL);
-          sp.setColor(0x44FFFFFF);
-          c.drawRect(0, top, w, top + ch, sp);
-        }
-        sp.setStyle(Paint.Style.FILL);
-        sp.setColor(0xFFFFFFFF);
-        if (i == 0 || i == 1) {
-          if (layerIconBmp == null) {
-            layerIconBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.layer_icon);
-            rotateIconBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.rotate_icon);
-          }
-          Bitmap ib = (i == 0) ? layerIconBmp : rotateIconBmp;
-          if (ib != null) {
-            float sz = Math.min(w, ch) * 0.62f;
-            RectF dst = new RectF(w / 2f - sz / 2f, top + ch / 2f - sz / 2f,
-                w / 2f + sz / 2f, top + ch / 2f + sz / 2f);
-            c.drawBitmap(ib, null, dst, null);
-          }
-        } else {
-          c.drawText(String.valueOf(i + 1), w / 2f, top + ch / 2f + sp.getTextSize() * 0.35f, sp);
-        }
-      }
-      if (maxScroll() > 0f) {
-        float barH = getHeight() * STRIP_VISIBLE / (float) STRIP_COUNT;
-        float barY = (scroll / maxScroll()) * (getHeight() - barH);
-        sp.setColor(0x88FFFFFF);
-        c.drawRect(w - 3f, barY, w, barY + barH, sp);
-      }
-    }
-
-    @Override
-    public boolean onTouchEvent(MotionEvent e) {
-      float y = e.getY();
-      switch (e.getActionMasked()) {
-        case MotionEvent.ACTION_DOWN:
-          downY = y;
-          lastY = y;
-          moved = false;
-          pressed = indexAt(y);
-          getParent().requestDisallowInterceptTouchEvent(true);
-          invalidate();
-          return true;
-        case MotionEvent.ACTION_MOVE:
-          if (Math.abs(y - downY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
-            moved = true;
-            pressed = -1;
-          }
-          if (moved) {
-            scroll -= (y - lastY);
-            if (scroll < 0f) scroll = 0f;
-            if (scroll > maxScroll()) scroll = maxScroll();
-          }
-          lastY = y;
-          invalidate();
-          return true;
-        case MotionEvent.ACTION_UP:
-          if (!moved && pressed >= 0) onStripButton(pressed);
-          pressed = -1;
-          invalidate();
-          return true;
-        case MotionEvent.ACTION_CANCEL:
-          pressed = -1;
-          invalidate();
-          return true;
-        default:
-          return true;
-      }
-    }
   }
 
   private void relocateCur() {
@@ -2610,40 +2398,43 @@ public class MainActivity extends Activity {
         .show();
   }
 
-  private static class State {
-    final ArrayList<int[]> clips = new ArrayList<int[]>();
-    final ArrayList<ArrayList<Project.Clip>> tracks = new ArrayList<ArrayList<Project.Clip>>();
-    float mainOffX, mainOffY, mainScale, mainRot;
-    boolean mainFlip;
-  }
-
-  private final ArrayList<State> undoStack = new ArrayList<State>();
-  private final ArrayList<State> redoStack = new ArrayList<State>();
-  private State lastState = null;
-  private String lastKey = "";
   private int histTick = 0;
 
-  private Project.Clip copyClip(Project.Clip c) {
-    Project.Clip n = new Project.Clip(c.name, c.uri, c.startMs, c.durationMs);
-    n.seq = c.seq;
-    n.lane = c.lane;
-    n.trimInMs = c.trimInMs;
-    n.sourceDurMs = c.sourceDurMs;
-    n.isImage = c.isImage;
-    n.text = c.text;
-    n.effectName = c.effectName;
-    n.offX = c.offX;
-    n.offY = c.offY;
-    n.scale = c.scale;
-    return n;
-  }
+  // Undo/Redo ka hisaab History.java me hai; yahan sirf state lena aur wapas lagana hai
+  private final History history = new History(new History.Host() {
+    @Override
+    public History.State capture() {
+      return captureState();
+    }
 
-  private State captureState() {
-    State s = new State();
+    @Override
+    public void restore(History.State s) {
+      restoreState(s);
+    }
+
+    @Override
+    public boolean busy() {
+      return (tv != null && tv.mode != 0)
+          || (previewOverlay != null && previewOverlay.touchMode != 0);
+    }
+
+    @Override
+    public boolean hasVideo() {
+      return !clips.isEmpty();
+    }
+
+    @Override
+    public void say(String message) {
+      toast(message);
+    }
+  });
+
+  private History.State captureState() {
+    History.State s = new History.State();
     for (int[] a : clips) s.clips.add(a.clone());
     for (Project.Track t : project.tracks) {
       ArrayList<Project.Clip> l = new ArrayList<Project.Clip>();
-      for (Project.Clip c : t.clips) l.add(copyClip(c));
+      for (Project.Clip c : t.clips) l.add(History.copyClip(c));
       s.tracks.add(l);
     }
     s.mainOffX = mainOffX;
@@ -2654,54 +2445,17 @@ public class MainActivity extends Activity {
     return s;
   }
 
-  private String keyOf(State s) {
-    StringBuilder b = new StringBuilder();
-    for (int[] a : s.clips) {
-      b.append(a[0]).append(',').append(a[1]).append(',').append(srcOf(a)).append(',')
-          .append(transOf(a)).append(';');
-    }
-    for (ArrayList<Project.Clip> l : s.tracks) {
-      b.append('|');
-      for (Project.Clip c : l) {
-        b.append(c.name).append(',').append(c.uri).append(',')
-        .append(c.startMs).append(',').append(c.durationMs).append(',')
-        .append(c.trimInMs).append(',').append(c.isImage).append(',')
-        .append(c.text).append(',').append(c.effectName).append(',')
-        .append(c.offX).append(',').append(c.offY).append(',')
-        .append(c.scale).append(',').append(c.lane).append(';');
-      }
-    }
-    b.append('#').append(s.mainOffX).append(',').append(s.mainOffY)
-    .append(',').append(s.mainScale).append(',').append(s.mainRot).append(',').append(s.mainFlip);
-    return b.toString();
-  }
-
   private void commitHistory() {
-    if (clips.isEmpty() && lastState == null) return;
-    if (tv != null && tv.mode != 0) return;
-    if (previewOverlay != null && previewOverlay.touchMode != 0) return;
-    State now = captureState();
-    String key = keyOf(now);
-    if (lastState == null) {
-      lastState = now;
-      lastKey = key;
-      return;
-    }
-    if (key.equals(lastKey)) return;
-    undoStack.add(lastState);
-    if (undoStack.size() > 50) undoStack.remove(0);
-    redoStack.clear();
-    lastState = now;
-    lastKey = key;
+    history.commit();
   }
 
-  private void restoreState(State s) {
+  private void restoreState(History.State s) {
     clips.clear();
     for (int[] a : s.clips) clips.add(a.clone());
     for (int i = 0; i < project.tracks.size() && i < s.tracks.size(); i++) {
       Project.Track t = project.tracks.get(i);
       t.clips.clear();
-      for (Project.Clip c : s.tracks.get(i)) t.clips.add(copyClip(c));
+      for (Project.Clip c : s.tracks.get(i)) t.clips.add(History.copyClip(c));
     }
     mainOffX = s.mainOffX;
     mainOffY = s.mainOffY;
@@ -2719,40 +2473,14 @@ public class MainActivity extends Activity {
     applyTransforms();
     updateOverlays();
     if (tv != null) tv.invalidate();
-    lastState = captureState();
-    lastKey = keyOf(lastState);
   }
 
   private void undo() {
-    if (clips.isEmpty() && undoStack.isEmpty()) {
-      toast("Pehle video chuno");
-      return;
-    }
-    commitHistory();
-    if (undoStack.isEmpty()) {
-      toast("Undo ke liye kuch nahi hai");
-      return;
-    }
-    State prev = undoStack.remove(undoStack.size() - 1);
-    redoStack.add(captureState());
-    restoreState(prev);
-    toast("Undo");
+    history.undo();
   }
 
   private void redo() {
-    if (clips.isEmpty() && redoStack.isEmpty()) {
-      toast("Pehle video chuno");
-      return;
-    }
-    commitHistory();
-    if (redoStack.isEmpty()) {
-      toast("Redo ke liye kuch nahi hai");
-      return;
-    }
-    State next = redoStack.remove(redoStack.size() - 1);
-    undoStack.add(captureState());
-    restoreState(next);
-    toast("Redo");
+    history.redo();
   }
 
   private void showTransitionDialog(final int idx) {
@@ -3197,10 +2925,7 @@ public class MainActivity extends Activity {
         }
       }
 
-      undoStack.clear();
-      redoStack.clear();
-      lastState = null;
-      lastKey = "";
+      history.reset();
       switchingSrc = false;
       loadedSrc = 0;
       srcUris.clear();
