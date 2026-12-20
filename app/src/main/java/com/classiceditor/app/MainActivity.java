@@ -41,7 +41,92 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
 
-  private static final long HOLD_MS = 500L;   // layer move karne ke liye kitni der dabana hai (ms)
+  static class Project {
+
+    public enum TrackType { VIDEO, OVERLAY, AUDIO, TEXT, EFFECT }
+
+    public static class Clip {
+      public String name;
+      public String uri;
+      private static long SEQ_COUNTER = 0L;
+      public long seq;                 // jis layer ko baad me add kiya wo upar (aage) rehti hai
+      public long startMs;
+      public long durationMs;
+      public long trimInMs;
+      public long sourceDurMs;
+      public boolean isImage;
+      public String text;
+      public String effectName;
+
+      public float offX = 0f;
+      public float offY = 0f;
+      public float scale = 1f;
+
+      public Clip(String name, String uri, long startMs, long durationMs) {
+        this.name = name;
+        this.uri = uri;
+        this.startMs = startMs;
+        this.durationMs = durationMs;
+        this.seq = ++SEQ_COUNTER;
+      }
+
+      public long endMs() { return startMs + durationMs; }
+    }
+
+    public static class Track {
+      public String name;
+      public TrackType type;
+      public final List<Clip> clips = new ArrayList<Clip>();
+
+      public Track(String name, TrackType type) {
+        this.name = name;
+        this.type = type;
+      }
+
+      public Clip addClip(Clip c) {
+        clips.add(c);
+        sortClips();
+        return c;
+      }
+
+      public void sortClips() {
+        Collections.sort(clips, new Comparator<Clip>() {
+          @Override
+          public int compare(Clip a, Clip b) {
+            return a.startMs < b.startMs ? -1 : (a.startMs > b.startMs ? 1 : 0);
+          }
+        });
+      }
+
+      public long endMs() {
+        long end = 0;
+        for (Clip c : clips) end = Math.max(end, c.endMs());
+        return end;
+      }
+    }
+
+    public String name = "Project";
+    public final List<Track> tracks = new ArrayList<Track>();
+
+    public Track addTrack(String name, TrackType type) {
+      Track t = new Track(name, type);
+      tracks.add(t);
+      return t;
+    }
+
+    public Track getTrack(TrackType type) {
+      for (Track t : tracks) if (t.type == type) return t;
+      return null;
+    }
+
+    public long durationMs() {
+      long end = 0;
+      for (Track t : tracks) end = Math.max(end, t.endMs());
+      return end;
+    }
+  }
+
+  private static final long HOLD_MS = 1000L;   // layer move karne ke liye kitni der dabana hai (ms)
   private static final int PICK_APPEND_VIDEO = 14;
   private static final int PICK_VIDEO = 10;
   private static final int PICK_AUDIO = 11;
@@ -59,39 +144,7 @@ public class MainActivity extends Activity {
   private FrameLayout overlay;
   private FrameLayout box;
   private FrameLayout canvas;      // 16:9 / 9:16 frame, always centered in box
-  private MainPlayerView videoView;
-  private String playlistKey = "";
-  private ImageView delBtn;
-  private int delState = -1;
-
-  // select kiya ho to Delete jalta hai (laal), warna bujha hua
-  private void updateDeleteBtn() {
-    if (delBtn == null) return;
-    boolean on = !clips.isEmpty() && (selOverlay != null || sel >= 0);
-    int st = on ? 1 : 0;
-    if (st == delState) return;
-    delState = st;
-    delBtn.setImageResource(on ? R.drawable.delete_on : R.drawable.delete_off);
-  }
-
-  private boolean v1Muted = false;          // V1 (main video) ki awaaz band hai ya nahi
-  private Bitmap spkOnBmp, spkOffBmp;
-
-  private Bitmap speakerBitmap(boolean off) {
-    if (spkOnBmp == null) {
-      spkOnBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.speaker_icon);
-      spkOffBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.speaker_off_icon);
-    }
-    return off ? spkOffBmp : spkOnBmp;
-  }
-
-  private void toggleV1Mute() {
-    v1Muted = !v1Muted;
-    if (videoView != null) videoView.setVolume(v1Muted ? 0f : 1f);
-    toast(v1Muted ? "V1 ki awaaz band" : "V1 ki awaaz chalu");
-    if (tv != null) tv.invalidate();
-  }
-  private boolean wasPlaying = false;
+  private VideoView videoView;
 
   private final List<VideoView> layerVideos = new ArrayList<>();
   private final Map<String, Boolean> layerReadyMap = new HashMap<>();
@@ -103,8 +156,6 @@ public class MainActivity extends Activity {
   private String activeImageUri = null;
 
   private float mainOffX = 0f, mainOffY = 0f, mainScale = 1f;
-  private float mainRot = 0f;            // V1 video ka rotation (degree, -180 se 180)
-  private boolean mainFlip = false;       // V1 video left-right ulta
 
   private int lastSeekTarget = -1;
   private long lastSeekTimeMs = 0L;
@@ -186,20 +237,13 @@ public class MainActivity extends Activity {
       musicPlayer = null;
     }
     handler.removeCallbacks(ticker);
-    if (videoView != null) videoView.release();
-  }
-
-  @Override
-  protected void onPause() {
-    super.onPause();
-    if (videoView != null) videoView.pause();
   }
 
   private void build() {
     ppm = 0.09f * W / 1000f;
 
     box = new FrameLayout(this);
-    place(box, 0.2172f, 0.0052f, 0.6781f, 0.5843f);
+    place(box, 0.150f, 0.0f, 0.648f, 0.578f);
     box.setBackgroundColor(0xFF000000);
 
     canvas = new FrameLayout(this);
@@ -214,17 +258,25 @@ public class MainActivity extends Activity {
       }
     });
 
-    videoView = new MainPlayerView(this);
+    videoView = new VideoView(this);
     canvas.addView(videoView, new FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT,
         FrameLayout.LayoutParams.MATCH_PARENT,
         Gravity.CENTER));
 
-    videoView.setListener(new MainPlayerView.Listener() {
+    videoView.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
       @Override
-      public void onFirstReady(long dMs, int vw, int vh) {
-        durationMs = (int) dMs;
-        if (durationMs <= 0 && videoUri != null) durationMs = (int) getMediaDurationMs(videoUri);
+      public void onPrepared(MediaPlayer mp) {
+        mainMp = mp;
+        if (switchingSrc) {
+          switchingSrc = false;
+          lastSeekTarget = -1;
+          mainSeek(pendingSeekMs);
+          if (pendingPlay) videoView.start();
+          return;
+        }
+        durationMs = mp.getDuration();
+        int vw = mp.getVideoWidth(), vh = mp.getVideoHeight();
         if (vw > 0 && vh > 0) setAspect(vh > vw ? 9f / 16f : 16f / 9f);
         clips.clear();
         clips.add(new int[]{0, durationMs, 0, 0});
@@ -242,11 +294,6 @@ public class MainActivity extends Activity {
         mainOffX = 0f;
         mainOffY = 0f;
         mainScale = 1f;
-        mainRot = 0f;
-        mainFlip = false;
-        playlistKey = clipsSignature();
-        v1Muted = false;
-        videoView.setVolume(1f);
         applyTransforms();
         tv.invalidate();
       }
@@ -284,14 +331,12 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams.MATCH_PARENT,
         FrameLayout.LayoutParams.MATCH_PARENT));
 
-    timeText = makeText(0xFFB71C1C, 0xFFFFFFFF, 0.612f, 0.646f);
-    roundPill(timeText, 0xFFB71C1C);
-    place(timeText, 0.410f, 0.612f, 0.500f, 0.646f);
+    timeText = makeText(0xFFB71C1C, 0xFFFFFFFF, 0.598f, 0.632f);
+    place(timeText, 0.410f, 0.598f, 0.500f, 0.632f);
     timeText.setText(fmt(0));
 
-    endText = makeText(0xFF696C66, 0xFFFFFFFF, 0.604f, 0.638f);
-    roundPill(endText, 0xFF696C66);
-    place(endText, 0.890f, 0.604f, 0.978f, 0.638f);
+    endText = makeText(0xFF696C66, 0xFFFFFFFF, 0.610f, 0.645f);
+    place(endText, 0.890f, 0.610f, 0.978f, 0.645f);
     endText.setText(fmt(0));
 
     playIcon = (ImageView) findViewById(R.id.btnPlay);
@@ -313,30 +358,21 @@ public class MainActivity extends Activity {
       public void onClick(View v) { goHome(); }
     });
 
+    addIcon(R.drawable.home_icon, 0.04925f, 0.0765f);
+    addIcon(R.drawable.undo_icon, 0.04925f, 0.2445f);
+    addIcon(R.drawable.redo_icon, 0.04925f, 0.4155f);
+    addIcon(R.drawable.keyframe_icon, 0.04925f, 0.5915f);
+    addIcon(R.drawable.screenshot_icon, 0.04925f, 0.7625f);
 
     aspectBtn = makeText(0xAA000000, 0xFFFFFFFF, 0.01f, 0.06f);
-    place(aspectBtn, 0.222f, 0.012f, 0.282f, 0.062f);
+    place(aspectBtn, 0.082f, 0.01f, 0.142f, 0.06f);
     aspectBtn.setText("16:9");
     aspectBtn.setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) { setAspect(aspect > 1f ? 9f / 16f : 16f / 9f); }
     });
-    delBtn = (ImageView) findViewById(R.id.btnDelete);
-    delBtn.setOnClickListener(new View.OnClickListener() {
-      @Override
-      public void onClick(View v) {
-        if (clips.isEmpty()) {
-          toast("Pehle Media se video chuno");
-        } else if (selOverlay == null && sel < 0) {
-          toast("Pehle clip ya layer select karo");
-        } else {
-          deleteClip();
-        }
-      }
-    });
-    updateDeleteBtn();
     ButtonStrip leftStrip = new ButtonStrip(this);
-    place(leftStrip, 0.1495f, 0.052f, 0.2055f, 0.602f);
+    place(leftStrip, 0.081f, 0.187f, 0.124f, 0.558f);
     findViewById(R.id.btnUndo).setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) { undo(); }
@@ -354,7 +390,6 @@ public class MainActivity extends Activity {
           toast("Pehle Media se video chuno");
           return;
         }
-        saveProject();
         Intent i = new Intent(MainActivity.this, ExportActivity.class);
         i.putExtra("durationMs", (long) totalMs());
         i.putExtra("aspect", aspect);
@@ -400,7 +435,10 @@ public class MainActivity extends Activity {
     View.OnClickListener layerClick = new View.OnClickListener() {
       @Override
       public void onClick(View v) {
-        openLayerPopup();
+        new LayerPopup(MainActivity.this, (FrameLayout) findViewById(android.R.id.content), W, H, new LayerPopup.Listener() {
+          @Override public void onVideoLayer() { pickLayer("video/*", PICK_LAYER_VIDEO); }
+          @Override public void onImageLayer() { pickLayer("image/*", PICK_IMAGE); }
+        }).show();
       }
     };
     findViewById(R.id.btnLayer).setOnClickListener(layerClick);
@@ -438,26 +476,12 @@ public class MainActivity extends Activity {
     return null;
   }
 
-  // ghumane ke baad poori video canvas ke andar aa jaye, isliye chhota karna
-  private float rotationFit() {
-    if (videoView == null || canvas == null || Math.abs(mainRot) < 0.01f) return 1f;
-    float vw = videoView.getWidth(), vh = videoView.getHeight();
-    float cw = canvas.getWidth(), ch = canvas.getHeight();
-    if (vw <= 0 || vh <= 0 || cw <= 0 || ch <= 0) return 1f;
-    double rad = Math.toRadians(mainRot);
-    float bw = (float) (Math.abs(vw * Math.cos(rad)) + Math.abs(vh * Math.sin(rad)));
-    float bh = (float) (Math.abs(vw * Math.sin(rad)) + Math.abs(vh * Math.cos(rad)));
-    return Math.max(0.05f, Math.min(1f, Math.min(cw / bw, ch / bh)));
-  }
-
   private void applyTransforms() {
     if (videoView != null) {
       videoView.setTranslationX(mainOffX);
       videoView.setTranslationY(mainOffY);
-      float fit = rotationFit();
-      videoView.setRotation(mainRot);
-      videoView.setScaleX(mainScale * fit * (mainFlip ? -1f : 1f));
-      videoView.setScaleY(mainScale * fit);
+      videoView.setScaleX(mainScale);
+      videoView.setScaleY(mainScale);
     }
 
     for (Project.Track track : project.tracks) {
@@ -722,7 +746,7 @@ public class MainActivity extends Activity {
         tv.scrollY = 0;
 
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
-        lp.height = (int) ((e ? 0.42f : 0.5791f) * H);
+        lp.height = (int) ((e ? 0.42f : 0.578f) * H);
         box.setLayoutParams(lp);
 
         int[] o = new int[2];
@@ -790,10 +814,7 @@ public class MainActivity extends Activity {
                 clampScroll();
               } else {
                 ppm *= d.getScaleFactor();
-                // zoom out itna ki poora project screen me aa jaye (pehle sirf ~100 sec tak jaata tha)
-                float fit = 0.85f * W / Math.max(3000, totalMs());
-                float mn = Math.min(0.01f * W / 1000f, fit);
-                if (mn < 0.0003f * W / 1000f) mn = 0.0003f * W / 1000f;
+                float mn = 0.01f * W / 1000f;
                 float mx = 0.5f * W / 1000f;
                 if (ppm < mn) ppm = mn;
                 if (ppm > mx) ppm = mx;
@@ -884,13 +905,6 @@ public class MainActivity extends Activity {
       if (r.type == Project.TrackType.AUDIO) return 0xFFD81B60;
       if (r.type == Project.TrackType.TEXT) return 0xFF7CB342;
       return 0xFF8E24AA;
-    }
-
-    private RectF spkRect() {
-      float sz = 0.028f * W;
-      float l = VX0 * W + 0.006f * W;
-      float b = rowBotPx(0) - 0.012f * H;
-      return new RectF(l, b - sz, l + sz, b);
     }
 
     private void drawRowLabel(Canvas c, float vx0, int i, RowInfo ri) {
@@ -1106,22 +1120,11 @@ public class MainActivity extends Activity {
         drawRowLabel(c, vx0, 0, null);
       }
 
-      if (!clips.isEmpty()) {
-        Bitmap sb = speakerBitmap(v1Muted);
-        if (sb != null) {
-          RectF sr = spkRect();
-          p.setStyle(Paint.Style.FILL);
-          p.setColor(0x88000000);
-          c.drawCircle(sr.centerX(), sr.centerY(), sr.width() * 0.72f, p);
-          c.drawBitmap(sb, null, sr, null);
-        }
-      }
-
       c.restore();
 
       p.setStyle(Paint.Style.FILL);
       p.setColor(0xFFE53935);
-      float pt = expanded ? toolbarB() : 0.653f * H;
+      float pt = expanded ? toolbarB() : 0.637f * H;
       c.drawRect(phx - 0.0016f * W, pt, phx + 0.0016f * W, H, p);
 
       float capW = 0.011f * W;
@@ -1201,7 +1204,7 @@ public class MainActivity extends Activity {
       for (Project.Track tr : project.tracks) {
         if (tr.type != type) continue;
         for (Project.Clip k : tr.clips) {
-          int row = rowOfClip(k);
+          int row = (type == Project.TrackType.OVERLAY) ? rowOfClip(k) : trackRow(type, tr);
           if (row < 0) continue;
           float t = rowTopPx(row), b = rowBotPx(row);
           float pad = 0.08f * (b - t);
@@ -1229,20 +1232,42 @@ public class MainActivity extends Activity {
     }
 
     private Project.Clip findOverlayAt(float x, float y) {
-      Project.Clip best = null;
+      Project.Clip bestOv = null;
       for (Project.Track tr : project.tracks) {
-        if (tr.type == Project.TrackType.VIDEO) continue;
+        if (tr.type != Project.TrackType.OVERLAY) continue;
         for (Project.Clip k : tr.clips) {
           int r = rowOfClip(k);
           if (r < 0) continue;
           float rt = rowTopPx(r), rb = rowBotPx(r);
-          if (y >= rt && y <= rb && y >= tracksTopPx() && y >= rowBotPx(0)
+          if (y >= rt && y <= rb && y >= tracksTopPx() && (y >= rowBotPx(0))
               && x >= tx(k.startMs) && x <= tx(k.endMs())) {
-            if (best == null || k.seq > best.seq) best = k;
+            if (bestOv == null || k.seq > bestOv.seq) bestOv = k;
           }
         }
       }
-      return best;
+      if (bestOv != null) return bestOv;
+      Project.TrackType[] types = {
+          Project.TrackType.AUDIO,
+          Project.TrackType.TEXT,
+          Project.TrackType.EFFECT
+      };
+      for (Project.TrackType type : types) {
+        for (Project.Track tr : project.tracks) {
+          if (tr.type != type) continue;
+          int r = trackRow(type, tr);
+          if (r < 0) continue;
+          float rt = rowTopPx(r), rb = rowBotPx(r);
+          if (y >= rt && y <= rb && y >= tracksTopPx() && (y >= rowBotPx(0))) {
+            for (int i = tr.clips.size() - 1; i >= 0; i--) {
+              Project.Clip k = tr.clips.get(i);
+              float x0 = tx(k.startMs);
+              float x1 = tx(k.endMs());
+              if (x >= x0 && x <= x1) return k;
+            }
+          }
+        }
+      }
+      return null;
     }
 
     private void tapAt(float x, float y) {
@@ -1294,15 +1319,6 @@ public class MainActivity extends Activity {
       float y = e.getY();
 
       if (a == MotionEvent.ACTION_DOWN) {
-        if (!clips.isEmpty()) {
-          RectF sr = spkRect();
-          if (x >= sr.left - 0.01f * W && x <= sr.right + 0.01f * W
-              && y >= sr.top - 0.01f * H && y <= sr.bottom + 0.01f * H) {
-            mode = 0;
-            toggleV1Mute();
-            return true;
-          }
-        }
         if (expanded) {
           if (y < panelTop()) return false;
           if (y < toolbarB()) {
@@ -1363,10 +1379,7 @@ public class MainActivity extends Activity {
 
         holdArmed = false;
         removeCallbacks(holdRun);
-        if (mode == 6) {
-          if (HOLD_MS <= 100L) holdArmed = true;
-          else postDelayed(holdRun, HOLD_MS);
-        }
+        if (mode == 6) postDelayed(holdRun, HOLD_MS);
 
         if ((mode == 1 || mode == 4 || mode == 2 || mode == 3) && videoView.isPlaying()) videoView.pause();
         return true;
@@ -1452,12 +1465,32 @@ public class MainActivity extends Activity {
     return (s < srcUris.size()) ? srcUris.get(s) : videoUri;
   }
 
+  // doosri video wale clip par jaate waqt video source badalta hai
+  private void ensureSource(int src, int seekMs, boolean play) {
+    if (src < 0 || src >= srcUris.size()) return;
+    loadedSrc = src;
+    switchingSrc = true;
+    pendingSeekMs = seekMs;
+    pendingPlay = play;
+    lastSeekTarget = -1;
+    videoView.setVideoURI(srcUris.get(src));
+  }
+
   private void safeSeekMainVideo(int targetMs, boolean force) {
     if (videoView == null) return;
     if (targetMs < 0) targetMs = 0;
-    ensurePlaylist();
-    if (clips.isEmpty()) return;
-    int sd = srcDurOf(srcOf(clips.get(Math.max(0, Math.min(cur, clips.size() - 1)))));
+    if (!clips.isEmpty() && cur >= 0 && cur < clips.size()) {
+      int need = srcOf(clips.get(cur));
+      if (need != loadedSrc && need < srcUris.size()) {
+        ensureSource(need, targetMs, videoView.isPlaying() || (switchingSrc && pendingPlay));
+        return;
+      }
+    }
+    if (switchingSrc) {
+      pendingSeekMs = targetMs;
+      return;
+    }
+    int sd = srcDurOf(loadedSrc);
     if (sd > 0 && targetMs > sd) targetMs = sd;
 
     long now = SystemClock.uptimeMillis();
@@ -1537,12 +1570,12 @@ public class MainActivity extends Activity {
   }
 
   private long pickStep() {
-    long[] s = {1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000, 600000, 1200000, 3600000};
+    long[] s = {1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000};
     float minPx = 0.07f * W;
     for (long v : s) {
       if (v * ppm >= minPx) return v;
     }
-    return 3600000;
+    return 300000;
   }
 
   private String fmtShort(long ms) {
@@ -1573,182 +1606,11 @@ public class MainActivity extends Activity {
   }
 
   // ---- Left strip: 10 scrollable buttons (kaam baad me tay hoga) ----
-  private static final long LANE_HOLD_MS = 2000L;   // neeche ki row me jaane ke liye kitni der rukna hai
-  private long blockedSince = 0L;
-
   private static final int STRIP_COUNT = 10;
   private static final int STRIP_VISIBLE = 5;
 
   // Yahan har button ka kaam likhna hai (index 0 se 9)
-  // ================= Rotate panel (button 2) =================
-  private RotatePanel rotatePanel;
-
-  private void setMainRotation(float deg, boolean flip) {
-    while (deg > 180f) deg -= 360f;
-    while (deg < -180f) deg += 360f;
-    mainRot = deg;
-    mainFlip = flip;
-    applyTransforms();
-    if (tv != null) tv.invalidate();
-  }
-
-  private void openRotatePanel() {
-    if (clips.isEmpty()) {
-      toast("Pehle Media se video chuno");
-      return;
-    }
-    if (rotatePanel != null) return;
-    FrameLayout host = (FrameLayout) findViewById(android.R.id.content);
-    rotatePanel = new RotatePanel(this);
-    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-        (int) (0.2235f * W), (int) (0.579f * H));
-    lp.leftMargin = (int) (0.7523f * W);
-    lp.topMargin = (int) (0.0209f * H);
-    host.addView(rotatePanel, lp);
-  }
-
-  private void closeRotatePanel() {
-    if (rotatePanel == null) return;
-    ((FrameLayout) rotatePanel.getParent()).removeView(rotatePanel);
-    rotatePanel = null;
-  }
-
-  private class RotatePanel extends View {
-    private final Bitmap art;
-    private final Paint pp = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private int holdDir = 0;
-    private boolean dragging = false;
-    private final Runnable repeatRun = new Runnable() {
-      @Override
-      public void run() {
-        if (holdDir != 0) {
-          step(holdDir);
-          handler.postDelayed(this, 60);
-        }
-      }
-    };
-
-    RotatePanel(Context c) {
-      super(c);
-      art = android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.rotate_panel);
-    }
-
-    private boolean in(float x, float y, float l, float t, float r, float b) {
-      float fx = x / getWidth(), fy = y / getHeight();
-      return fx >= l && fx <= r && fy >= t && fy <= b;
-    }
-
-    private void step(int d) {
-      float a = Math.round(mainRot) + d;
-      if (a > 180f) a = 180f;
-      if (a < -180f) a = -180f;
-      setMainRotation(a, mainFlip);
-      invalidate();
-    }
-
-    private void fromX(float x) {
-      float t = (x / getWidth() - 0.196f) / (0.794f - 0.196f);
-      t = Math.max(0f, Math.min(1f, t));
-      setMainRotation(Math.round(t * 360f - 180f), mainFlip);
-      invalidate();
-    }
-
-    @Override
-    protected void onDraw(Canvas c) {
-      float w = getWidth(), h = getHeight();
-      if (art != null) c.drawBitmap(art, null, new RectF(0, 0, w, h), null);
-
-      // angle ka number (indicator box me)
-      pp.setStyle(Paint.Style.FILL);
-      pp.setColor(0xFFFFFFFF);
-      pp.setTextAlign(Paint.Align.CENTER);
-      pp.setTextSize(h * 0.055f);
-      c.drawText(String.valueOf(Math.round(mainRot)), w * 0.3085f, h * 0.705f + h * 0.02f, pp);
-
-      // minus / plus
-      float cy = h * 0.86f;
-      float r = w * 0.055f;
-      pp.setColor(0xFFBDBDBD);
-      c.drawCircle(w * 0.124f, cy, r, pp);
-      c.drawCircle(w * 0.876f, cy, r, pp);
-      pp.setColor(0xFFFFFFFF);
-      pp.setStrokeWidth(w * 0.016f);
-      c.drawLine(w * 0.124f - r * 0.5f, cy, w * 0.124f + r * 0.5f, cy, pp);
-      c.drawLine(w * 0.876f - r * 0.5f, cy, w * 0.876f + r * 0.5f, cy, pp);
-      c.drawLine(w * 0.876f, cy - r * 0.5f, w * 0.876f, cy + r * 0.5f, pp);
-
-      // slider
-      float x0 = w * 0.196f, x1 = w * 0.794f;
-      float tx = x0 + (Math.round(mainRot) + 180f) / 360f * (x1 - x0);
-      pp.setStrokeWidth(Math.max(2f, w * 0.005f));
-      pp.setColor(0xFFDDDDDD);
-      c.drawLine(x0, cy, x1, cy, pp);
-      pp.setStrokeWidth(w * 0.018f);
-      pp.setColor(0xFF1FA89A);
-      c.drawLine(x0, cy, tx, cy, pp);
-      c.drawCircle(tx, cy, w * 0.04f, pp);
-    }
-
-    @Override
-    public boolean onTouchEvent(MotionEvent e) {
-      float x = e.getX(), y = e.getY();
-      int a = e.getActionMasked();
-      if (a == MotionEvent.ACTION_DOWN) {
-        if (in(x, y, 0.851f, 0.032f, 0.963f, 0.129f)) {                         // cancel / band
-          closeRotatePanel();
-        } else if (in(x, y, 0.0654f, 0.0317f, 0.199f, 0.1493f)) {               // reset
-          setMainRotation(0f, false);
-          invalidate();
-        } else if (in(x, y, 0.084f, 0.317f, 0.304f, 0.55f)) {                   // left
-          setMainRotation(mainRot - 90f, mainFlip);
-          invalidate();
-        } else if (in(x, y, 0.353f, 0.317f, 0.589f, 0.55f)) {                   // right
-          setMainRotation(mainRot + 90f, mainFlip);
-          invalidate();
-        } else if (in(x, y, 0.639f, 0.317f, 0.927f, 0.55f)) {                   // horizontal flip
-          setMainRotation(mainRot, !mainFlip);
-          invalidate();
-        } else if (in(x, y, 0.05f, 0.80f, 0.19f, 0.92f)) {                      // minus: 1 kam
-          holdDir = -1;
-          step(-1);
-          handler.postDelayed(repeatRun, 400);
-        } else if (in(x, y, 0.80f, 0.80f, 0.95f, 0.92f)) {                      // plus: 1 zyada
-          holdDir = 1;
-          step(1);
-          handler.postDelayed(repeatRun, 400);
-        } else if (in(x, y, 0.17f, 0.78f, 0.82f, 0.94f)) {                      // slider
-          dragging = true;
-          fromX(x);
-        }
-      } else if (a == MotionEvent.ACTION_MOVE) {
-        if (dragging) fromX(x);
-      } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-        holdDir = 0;
-        dragging = false;
-        handler.removeCallbacks(repeatRun);
-      }
-      return true;
-    }
-  }
-
-  private void openLayerPopup() {
-    new LayerPopup(MainActivity.this, (FrameLayout) findViewById(android.R.id.content), W, H, new LayerPopup.Listener() {
-      @Override public void onVideoLayer() { pickLayer("video/*", PICK_LAYER_VIDEO); }
-      @Override public void onImageLayer() { pickLayer("image/*", PICK_IMAGE); }
-    }).show();
-  }
-
-  private Bitmap layerIconBmp, rotateIconBmp;
-
   private void onStripButton(int index) {
-    if (index == 0) {          // button 1 = Layers
-      openLayerPopup();
-      return;
-    }
-    if (index == 1) {          // button 2 = Rotate
-      openRotatePanel();
-      return;
-    }
     toast("Button " + (index + 1) + " (abhi kaam tay nahi)");
   }
 
@@ -1792,21 +1654,7 @@ public class MainActivity extends Activity {
         }
         sp.setStyle(Paint.Style.FILL);
         sp.setColor(0xFFFFFFFF);
-        if (i == 0 || i == 1) {
-          if (layerIconBmp == null) {
-            layerIconBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.layer_icon);
-            rotateIconBmp = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.rotate_icon);
-          }
-          Bitmap ib = (i == 0) ? layerIconBmp : rotateIconBmp;
-          if (ib != null) {
-            float sz = Math.min(w, ch) * 0.62f;
-            RectF dst = new RectF(w / 2f - sz / 2f, top + ch / 2f - sz / 2f,
-                w / 2f + sz / 2f, top + ch / 2f + sz / 2f);
-            c.drawBitmap(ib, null, dst, null);
-          }
-        } else {
-          c.drawText(String.valueOf(i + 1), w / 2f, top + ch / 2f + sp.getTextSize() * 0.35f, sp);
-        }
+        c.drawText(String.valueOf(i + 1), w / 2f, top + ch / 2f + sp.getTextSize() * 0.35f, sp);
       }
       if (maxScroll() > 0f) {
         float barH = getHeight() * STRIP_VISIBLE / (float) STRIP_COUNT;
@@ -1902,29 +1750,12 @@ public class MainActivity extends Activity {
       if (ns + selOverlay.durationMs > total) {
         ns = Math.max(0, total - selOverlay.durationMs);
       }
-      long[] lb = laneBounds(selOverlay);
-      boolean blocked = false;
-      if (ns < lb[0]) {
-        ns = lb[0];
-        blocked = true;
-      }
-      if (lb[1] != Long.MAX_VALUE && ns + selOverlay.durationMs > lb[1]) {
-        ns = lb[1] - selOverlay.durationMs;
-        blocked = true;
-      }
-      if (blocked) {
-        if (blockedSince == 0L) blockedSince = SystemClock.uptimeMillis();
-      } else {
-        blockedSince = 0L;
-      }
       selOverlay.startMs = ns;
     } else if (mode == 7) {
       long maxStart = selOverlay.endMs() - 300L;
       long ns = selOverlay.startMs + dMs;
       if (ns < 0) ns = 0;
       if (ns > maxStart) ns = maxStart;
-      long[] lb7 = laneBounds(selOverlay);
-      if (ns < lb7[0]) ns = lb7[0];
       long delta = ns - selOverlay.startMs;
       if (selOverlay.sourceDurMs > 0 && selOverlay.trimInMs + delta < 0) {
         delta = -selOverlay.trimInMs;
@@ -1937,8 +1768,6 @@ public class MainActivity extends Activity {
       long nd = selOverlay.durationMs + dMs;
       if (nd < 300L) nd = 300L;
       if (selOverlay.startMs + nd > total) nd = total - selOverlay.startMs;
-      long[] lb8 = laneBounds(selOverlay);
-      if (lb8[1] != Long.MAX_VALUE && selOverlay.startMs + nd > lb8[1]) nd = lb8[1] - selOverlay.startMs;
       if (selOverlay.sourceDurMs > 0 && selOverlay.trimInMs + nd > selOverlay.sourceDurMs) {
         nd = selOverlay.sourceDurMs - selOverlay.trimInMs;
       }
@@ -1962,7 +1791,7 @@ public class MainActivity extends Activity {
 
   private void updatePlayIcon() {
     if (playIcon == null || videoView == null) return;
-    boolean pl = videoView.isPlaying();
+    boolean pl = videoView.isPlaying() || (switchingSrc && pendingPlay);
     if (pl != lastPlaying) {
       lastPlaying = pl;
       playIcon.setImageResource(pl ? R.drawable.pause_icon : R.drawable.play_icon);
@@ -1970,42 +1799,57 @@ public class MainActivity extends Activity {
   }
 
   private void updateTimeline() {
-    updateDeleteBtn();
     updatePlayIcon();
     if (videoView == null || clips.isEmpty()) return;
     if ((++histTick & 3) == 0) commitHistory();
-    if (tv != null && tv.mode == 6 && selOverlay != null && blockedSince != 0L) {
-      if (SystemClock.uptimeMillis() - blockedSince >= LANE_HOLD_MS) {
-        blockedSince = 0L;
-        moveSelectedDownLane();
-      }
-    } else if (tv == null || tv.mode != 6) {
-      blockedSince = 0L;
-    }
+    if (switchingSrc) return;
     if (cur < 0) cur = 0;
     if (cur >= clips.size()) cur = clips.size() - 1;
 
     if (videoView.isPlaying()) {
-      wasPlaying = true;
-      int idx = videoView.clipIndex();
-      int pos = (int) videoView.clipPos();
-      if (idx >= 0 && idx < clips.size()) {
-        cur = idx;
-        int[] c = clips.get(cur);
-        int len = c[1] - c[0];
-        if (pos < 0) pos = 0;
-        if (pos > len) pos = len;
-        tlTime = clipStartTl(cur) + pos;
+      int pos = videoView.getCurrentPosition();
+      int[] c = clips.get(cur);
+
+      if (switchingToClip == cur) {
+        if (switchSince == 0L) switchSince = SystemClock.uptimeMillis();
+        if (Math.abs(pos - c[0]) <= 250 || pos >= c[0]
+            || SystemClock.uptimeMillis() - switchSince > 900L) {
+          switchingToClip = -1;
+          switchSince = 0L;
+        } else {
+          pos = c[0];
+        }
+      } else {
+        switchSince = 0L;
       }
-    } else if (wasPlaying && videoView.isEnded()) {
-      // video chalte-chalte khatam hui: sirf tab aakhir par jao (pehle har baar tlTime aakhir par kheench leta tha)
-      wasPlaying = false;
-      cur = clips.size() - 1;
-      tlTime = totalMs();
-      videoView.pause();
-    } else {
-      wasPlaying = false;
-      ensurePlaylist();
+
+      if (switchingToClip == -1) {
+        if (pos >= c[1] - 40) {
+          if (cur + 1 < clips.size()) {
+            cur++;
+            c = clips.get(cur);
+            if (srcOf(c) == srcOf(clips.get(cur - 1)) && Math.abs(c[0] - pos) <= 250) {
+              switchingToClip = -1;
+            } else {
+              switchingToClip = cur;
+              forceSeekMainVideo(c[0]);
+              pos = c[0];
+            }
+          } else {
+            videoView.pause();
+            forceSeekMainVideo(c[1]);
+            pos = c[1];
+          }
+        } else if (pos < c[0] - 120) {
+          switchingToClip = cur;
+          forceSeekMainVideo(c[0]);
+          pos = c[0];
+        }
+      }
+
+      if (pos < c[0]) pos = c[0];
+      if (pos > c[1]) pos = c[1];
+      tlTime = timelineMs(pos);
     }
 
     syncMusic(videoView.isPlaying());
@@ -2060,7 +1904,7 @@ public class MainActivity extends Activity {
   private java.util.HashMap<Project.Clip, Integer> computeLanes() {
     ArrayList<Project.Clip> all = new ArrayList<Project.Clip>();
     for (Project.Track tr : project.tracks) {
-      if (tr.type != Project.TrackType.VIDEO) all.addAll(tr.clips);
+      if (tr.type == Project.TrackType.OVERLAY) all.addAll(tr.clips);
     }
     Collections.sort(all, new Comparator<Project.Clip>() {
       @Override
@@ -2071,68 +1915,22 @@ public class MainActivity extends Activity {
     java.util.HashMap<Project.Clip, Integer> lane = new java.util.HashMap<Project.Clip, Integer>();
     ArrayList<Project.Clip> placed = new ArrayList<Project.Clip>();
     for (Project.Clip k : all) {
-      Project.TrackType kt = findTrackOf(k);
-      if (k.lane < 0) {
-        int l = 0;
-        while (true) {
-          boolean clash = false;
-          for (Project.Clip o : placed) {
-            if (findTrackOf(o) == kt && o.lane == l
-                && k.startMs < o.endMs() && o.startMs < k.endMs()) {
-              clash = true;
-              break;
-            }
+      int l = 0;
+      while (true) {
+        boolean clash = false;
+        for (Project.Clip o : placed) {
+          if (lane.get(o) == l && k.startMs < o.endMs() && o.startMs < k.endMs()) {
+            clash = true;
+            break;
           }
-          if (!clash) break;
-          l++;
         }
-        k.lane = l;
+        if (!clash) break;
+        l++;
       }
-      lane.put(k, k.lane);
+      lane.put(k, l);
       placed.add(k);
     }
     return lane;
-  }
-
-  // ek hi row (type + lane) ke dusre clips ki seema: {left, right}
-  private long[] laneBounds(Project.Clip k) {
-    Project.TrackType t = findTrackOf(k);
-    long left = 0L, right = Long.MAX_VALUE;
-    for (Project.Track tr : project.tracks) {
-      if (tr.type != t) continue;
-      for (Project.Clip o : tr.clips) {
-        if (o == k || o.lane != k.lane) continue;
-        if (o.endMs() <= k.startMs) left = Math.max(left, o.endMs());
-        else if (o.startMs >= k.endMs()) right = Math.min(right, o.startMs);
-      }
-    }
-    return new long[]{left, right};
-  }
-
-  private boolean laneClash(Project.Clip k, int lane) {
-    Project.TrackType t = findTrackOf(k);
-    for (Project.Track tr : project.tracks) {
-      if (tr.type != t) continue;
-      for (Project.Clip o : tr.clips) {
-        if (o == k || o.lane != lane) continue;
-        if (k.startMs < o.endMs() && o.startMs < k.endMs()) return true;
-      }
-    }
-    return false;
-  }
-
-  // 2 sec dabaye rakhne par layer neeche ki row me chali jaati hai
-  private void moveSelectedDownLane() {
-    Project.Clip k = selOverlay;
-    if (k == null) return;
-    int nl = k.lane + 1;
-    while (laneClash(k, nl)) nl++;
-    k.lane = nl;
-    rowsStamp = 0L;
-    if (tv != null) tv.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-    toast("Layer neeche ki row me aa gayi");
-    updateOverlays();
-    if (tv != null) tv.invalidate();
   }
 
   private int overlayLanes() {
@@ -2158,41 +1956,42 @@ public class MainActivity extends Activity {
     rowsStamp = now;
     ArrayList<RowInfo> out = new ArrayList<RowInfo>();
     java.util.HashMap<Project.Clip, Integer> lanes = computeLanes();
-    Project.TrackType[] kinds = {Project.TrackType.OVERLAY, Project.TrackType.AUDIO,
-        Project.TrackType.TEXT, Project.TrackType.EFFECT};
-    for (Project.TrackType ty : kinds) {
-      int maxLane = -1;
+    int laneTotal = 0;
+    for (Integer v : lanes.values()) if (v + 1 > laneTotal) laneTotal = v + 1;
+    for (int l = 0; l < laneTotal; l++) {
+      RowInfo r = new RowInfo();
+      r.type = Project.TrackType.OVERLAY;
+      r.lane = l;
+      for (java.util.Map.Entry<Project.Clip, Integer> en : lanes.entrySet()) {
+        Project.Clip k = en.getKey();
+        if (en.getValue() == l && k.seq < r.seq) {
+          r.seq = k.seq;
+          r.name = (k.name == null || k.name.length() == 0) ? "Layer" : k.name;
+        }
+      }
+      out.add(r);
+    }
+    Project.TrackType[] others = {
+        Project.TrackType.AUDIO, Project.TrackType.TEXT, Project.TrackType.EFFECT};
+    for (Project.TrackType ty : others) {
+      RowInfo r = null;
       for (Project.Track tr : project.tracks) {
         if (tr.type != ty) continue;
         for (Project.Clip k : tr.clips) {
-          Integer lv = lanes.get(k);
-          if (lv != null && lv > maxLane) maxLane = lv;
-        }
-      }
-      for (int l = 0; l <= maxLane; l++) {
-        RowInfo r = null;
-        for (Project.Track tr : project.tracks) {
-          if (tr.type != ty) continue;
-          for (Project.Clip k : tr.clips) {
-            Integer lv = lanes.get(k);
-            if (lv == null || lv != l) continue;
-            if (r == null) {
-              r = new RowInfo();
-              r.type = ty;
-              r.lane = l;
-            }
-            if (k.seq < r.seq) {
-              r.seq = k.seq;
-              if (ty == Project.TrackType.AUDIO) r.name = "Music";
-              else if (ty == Project.TrackType.TEXT) r.name = "Text";
-              else if (ty == Project.TrackType.EFFECT) r.name = (k.effectName == null
-                  || k.effectName.length() == 0) ? "Effect" : k.effectName;
-              else r.name = (k.name == null || k.name.length() == 0) ? "Layer" : k.name;
-            }
+          if (r == null) {
+            r = new RowInfo();
+            r.type = ty;
+          }
+          if (k.seq < r.seq) {
+            r.seq = k.seq;
+            if (ty == Project.TrackType.AUDIO) r.name = "Music";
+            else if (ty == Project.TrackType.TEXT) r.name = "Text";
+            else r.name = (k.effectName == null || k.effectName.length() == 0)
+                ? "Effect" : k.effectName;
           }
         }
-        if (r != null) out.add(r);
       }
+      if (r != null) out.add(r);
     }
     Collections.sort(out, new Comparator<RowInfo>() {
       @Override
@@ -2208,14 +2007,16 @@ public class MainActivity extends Activity {
   private int rowOfClip(Project.Clip k) {
     Project.TrackType t = findTrackOf(k);
     if (t == null) return -1;
-    if (t == Project.TrackType.VIDEO) return 0;
     ArrayList<RowInfo> rows = rowsNow();
-    Integer l = computeLanes().get(k);
-    int lane = (l == null) ? 0 : l;
-    for (int i = 0; i < rows.size(); i++) {
-      if (rows.get(i).type == t && rows.get(i).lane == lane) return i + 1;
+    if (t == Project.TrackType.OVERLAY) {
+      Integer l = computeLanes().get(k);
+      int lane = (l == null) ? 0 : l;
+      for (int i = 0; i < rows.size(); i++) {
+        if (rows.get(i).type == Project.TrackType.OVERLAY && rows.get(i).lane == lane) return i + 1;
+      }
+      return -1;
     }
-    return -1;
+    return trackRow(t);
   }
 
   private int trackRow(Project.TrackType t) {
@@ -2506,32 +2307,13 @@ public class MainActivity extends Activity {
 
   // exact frame par seek (pehle keyframe par jaata tha, isliye 1-2 sec atakta tha)
   private void mainSeek(int ms) {
-    if (clips.isEmpty()) return;
-    int idx = Math.max(0, Math.min(cur, clips.size() - 1));
-    videoView.seekClip(idx, ms - clips.get(idx)[0]);
-  }
-
-  // clips badalne par playlist dobara banti hai (drag ke dauran nahi)
-  private String clipsSignature() {
-    StringBuilder b = new StringBuilder();
-    for (int[] c : clips) {
-      b.append(c[0]).append(',').append(c[1]).append(',').append(srcOf(c)).append(';');
-    }
-    b.append('#').append(srcUris.size());
-    return b.toString();
-  }
-
-  private void ensurePlaylist() {
-    if (clips.isEmpty() || srcUris.isEmpty() || videoView == null) return;
-    if (tv != null && tv.mode != 0) return;
-    String key = clipsSignature();
-    if (key.equals(playlistKey)) return;
-    int idx = Math.max(0, Math.min(cur, clips.size() - 1));
-    int[] c = clips.get(idx);
-    int len = c[1] - c[0];
-    long off = Math.max(0, Math.min(tlTime - clipStartTl(idx), Math.max(0, len - 1)));
-    videoView.setClips(clips, srcUris, idx, off);
-    playlistKey = key;
+    try {
+      if (mainMp != null && android.os.Build.VERSION.SDK_INT >= 26) {
+        mainMp.seekTo(ms, MediaPlayer.SEEK_CLOSEST);
+        return;
+      }
+    } catch (Exception ignored) { }
+    videoView.seekTo(ms);
   }
 
   private String lastZKey = "";
@@ -2610,70 +2392,98 @@ public class MainActivity extends Activity {
         .show();
   }
 
+  private static class State {
+    final ArrayList<int[]> clips = new ArrayList<int[]>();
+    final ArrayList<ArrayList<Project.Clip>> tracks = new ArrayList<ArrayList<Project.Clip>>();
+    float mainOffX, mainOffY, mainScale;
+  }
+
+  private final ArrayList<State> undoStack = new ArrayList<State>();
+  private final ArrayList<State> redoStack = new ArrayList<State>();
+  private State lastState = null;
+  private String lastKey = "";
   private int histTick = 0;
 
-  // Undo/Redo ka hisaab History.java me hai; yahan sirf state lena aur wapas lagana hai
-  private final History history = new History(new History.Host() {
-    @Override
-    public History.State capture() {
-      return captureState();
-    }
+  private Project.Clip copyClip(Project.Clip c) {
+    Project.Clip n = new Project.Clip(c.name, c.uri, c.startMs, c.durationMs);
+    n.seq = c.seq;
+    n.trimInMs = c.trimInMs;
+    n.sourceDurMs = c.sourceDurMs;
+    n.isImage = c.isImage;
+    n.text = c.text;
+    n.effectName = c.effectName;
+    n.offX = c.offX;
+    n.offY = c.offY;
+    n.scale = c.scale;
+    return n;
+  }
 
-    @Override
-    public void restore(History.State s) {
-      restoreState(s);
-    }
-
-    @Override
-    public boolean busy() {
-      return (tv != null && tv.mode != 0)
-          || (previewOverlay != null && previewOverlay.touchMode != 0);
-    }
-
-    @Override
-    public boolean hasVideo() {
-      return !clips.isEmpty();
-    }
-
-    @Override
-    public void say(String message) {
-      toast(message);
-    }
-  });
-
-  private History.State captureState() {
-    History.State s = new History.State();
+  private State captureState() {
+    State s = new State();
     for (int[] a : clips) s.clips.add(a.clone());
     for (Project.Track t : project.tracks) {
       ArrayList<Project.Clip> l = new ArrayList<Project.Clip>();
-      for (Project.Clip c : t.clips) l.add(History.copyClip(c));
+      for (Project.Clip c : t.clips) l.add(copyClip(c));
       s.tracks.add(l);
     }
     s.mainOffX = mainOffX;
     s.mainOffY = mainOffY;
     s.mainScale = mainScale;
-    s.mainRot = mainRot;
-    s.mainFlip = mainFlip;
     return s;
   }
 
-  private void commitHistory() {
-    history.commit();
+  private String keyOf(State s) {
+    StringBuilder b = new StringBuilder();
+    for (int[] a : s.clips) {
+      b.append(a[0]).append(',').append(a[1]).append(',').append(srcOf(a)).append(',')
+          .append(transOf(a)).append(';');
+    }
+    for (ArrayList<Project.Clip> l : s.tracks) {
+      b.append('|');
+      for (Project.Clip c : l) {
+        b.append(c.name).append(',').append(c.uri).append(',')
+        .append(c.startMs).append(',').append(c.durationMs).append(',')
+        .append(c.trimInMs).append(',').append(c.isImage).append(',')
+        .append(c.text).append(',').append(c.effectName).append(',')
+        .append(c.offX).append(',').append(c.offY).append(',')
+        .append(c.scale).append(';');
+      }
+    }
+    b.append('#').append(s.mainOffX).append(',').append(s.mainOffY)
+    .append(',').append(s.mainScale);
+    return b.toString();
   }
 
-  private void restoreState(History.State s) {
+  private void commitHistory() {
+    if (clips.isEmpty()) return;
+    if (tv != null && tv.mode != 0) return;
+    if (previewOverlay != null && previewOverlay.touchMode != 0) return;
+    State now = captureState();
+    String key = keyOf(now);
+    if (lastState == null) {
+      lastState = now;
+      lastKey = key;
+      return;
+    }
+    if (key.equals(lastKey)) return;
+    undoStack.add(lastState);
+    if (undoStack.size() > 50) undoStack.remove(0);
+    redoStack.clear();
+    lastState = now;
+    lastKey = key;
+  }
+
+  private void restoreState(State s) {
     clips.clear();
     for (int[] a : s.clips) clips.add(a.clone());
     for (int i = 0; i < project.tracks.size() && i < s.tracks.size(); i++) {
       Project.Track t = project.tracks.get(i);
       t.clips.clear();
-      for (Project.Clip c : s.tracks.get(i)) t.clips.add(History.copyClip(c));
+      for (Project.Clip c : s.tracks.get(i)) t.clips.add(copyClip(c));
     }
     mainOffX = s.mainOffX;
     mainOffY = s.mainOffY;
     mainScale = s.mainScale;
-    mainRot = s.mainRot;
-    mainFlip = s.mainFlip;
     sel = -1;
     selOverlay = null;
     switchingToClip = -1;
@@ -2685,14 +2495,40 @@ public class MainActivity extends Activity {
     applyTransforms();
     updateOverlays();
     if (tv != null) tv.invalidate();
+    lastState = captureState();
+    lastKey = keyOf(lastState);
   }
 
   private void undo() {
-    history.undo();
+    if (clips.isEmpty()) {
+      toast("Pehle video chuno");
+      return;
+    }
+    commitHistory();
+    if (undoStack.isEmpty()) {
+      toast("Undo ke liye kuch nahi hai");
+      return;
+    }
+    State prev = undoStack.remove(undoStack.size() - 1);
+    redoStack.add(captureState());
+    restoreState(prev);
+    toast("Undo");
   }
 
   private void redo() {
-    history.redo();
+    if (clips.isEmpty()) {
+      toast("Pehle video chuno");
+      return;
+    }
+    commitHistory();
+    if (redoStack.isEmpty()) {
+      toast("Redo ke liye kuch nahi hai");
+      return;
+    }
+    State next = redoStack.remove(redoStack.size() - 1);
+    undoStack.add(captureState());
+    restoreState(next);
+    toast("Redo");
   }
 
   private void showTransitionDialog(final int idx) {
@@ -2779,7 +2615,6 @@ public class MainActivity extends Activity {
     n.offX = k.offX;
     n.offY = k.offY;
     n.scale = k.scale;
-    n.lane = k.lane;
     k.durationMs = cut;
     tr.addClip(n);
     selOverlay = n;
@@ -2848,21 +2683,7 @@ public class MainActivity extends Activity {
       return;
     }
     if (clips.size() <= 1) {
-      // aakhri clip bhi delete: poora V1 khaali (undo se wapas aa sakta hai)
-      pauseMain();
-      clips.clear();
-      sel = -1;
-      cur = 0;
-      tlTime = 0;
-      switchingToClip = -1;
-      playlistKey = "";
-      videoView.clear();
-      timeText.setText(fmt(0));
-      endText.setText(fmt(0));
-      commitHistory();
-      updateOverlays();
-      if (tv != null) tv.invalidate();
-      toast("V1 delete ho gayi. Media se nayi video chuno");
+      toast("Aakhri clip delete nahi hoti");
       return;
     }
     int idx = (sel >= 0 && sel < clips.size()) ? sel : cur;
@@ -3005,16 +2826,9 @@ public class MainActivity extends Activity {
       for (Uri su : srcUris) sa.put(su.toString());
       o.put("sources", sa);
       o.put("aspect", aspect);
-      o.put("canvasW", canvas != null ? canvas.getWidth() : 0);
-      o.put("canvasH", canvas != null ? canvas.getHeight() : 0);
-      o.put("totalMs", totalMs());
-      o.put("v1Muted", v1Muted);
-      o.put("textPx", textOverlay != null ? textOverlay.getTextSize() : 0.05f * H);
       o.put("mainOffX", mainOffX);
       o.put("mainOffY", mainOffY);
       o.put("mainScale", mainScale);
-      o.put("mainRot", mainRot);
-      o.put("mainFlipH", mainFlip);
       org.json.JSONArray ca = new org.json.JSONArray();
       for (int[] c : clips) {
         org.json.JSONArray a = new org.json.JSONArray();
@@ -3045,8 +2859,6 @@ public class MainActivity extends Activity {
           ko.put("offX", k.offX);
           ko.put("offY", k.offY);
           ko.put("scale", k.scale);
-          ko.put("seq", k.seq);
-          ko.put("lane", k.lane);
           kc.put(ko);
         }
         to.put("clips", kc);
@@ -3065,7 +2877,7 @@ public class MainActivity extends Activity {
 
   private void openHome() {
     handler.removeCallbacks(ticker);
-    if (videoView != null) videoView.pause();
+    if (videoView != null) videoView.stopPlayback();
     for (VideoView vv : layerVideos) vv.stopPlayback();
     Intent i = new Intent(this, HomeActivity.class);
     i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -3075,10 +2887,6 @@ public class MainActivity extends Activity {
 
   @Override
   public void onBackPressed() {
-    if (rotatePanel != null) {
-      closeRotatePanel();
-      return;
-    }
     goHome();
   }
 
@@ -3101,18 +2909,19 @@ public class MainActivity extends Activity {
       toast("Pehle Media se video chuno");
       return;
     }
-    if (videoView.isPlaying()) {
+    if (videoView.isPlaying() || (switchingSrc && pendingPlay)) {
+      pendingPlay = false;
       videoView.pause();
     } else {
-      ensurePlaylist();
       if (tlTime >= totalMs() - 50) tlTime = 0;
       setTimeline(tlTime);
-      long off = tlTime - clipStartTl(cur);
-      if (videoView.clipIndex() != cur || Math.abs(videoView.clipPos() - off) > 200) {
-        videoView.seekClip(cur, off);
+      int target = srcPosAtPlayhead();
+      if (!switchingSrc && Math.abs(videoView.getCurrentPosition() - target) > 200) {
+        forceSeekMainVideo(target);
       }
       switchingToClip = -1;
-      videoView.play();
+      if (switchingSrc) pendingPlay = true;
+      videoView.start();
     }
   }
 
@@ -3137,7 +2946,10 @@ public class MainActivity extends Activity {
         }
       }
 
-      history.reset();
+      undoStack.clear();
+      redoStack.clear();
+      lastState = null;
+      lastKey = "";
       switchingSrc = false;
       loadedSrc = 0;
       srcUris.clear();
@@ -3157,12 +2969,10 @@ public class MainActivity extends Activity {
       mainOffX = 0f;
       mainOffY = 0f;
       mainScale = 1f;
-      mainRot = 0f;
-      mainFlip = false;
 
       videoUri = data.getData();
-      playlistKey = "";
-      videoView.loadSingle(data.getData());
+      videoView.setVideoURI(data.getData());
+      videoView.seekTo(1);
       loadThumbs(data.getData(), 0);
       toast("Video add ho gaya");
 
@@ -3242,13 +3052,6 @@ public class MainActivity extends Activity {
         toast("Image layer add ho gayi (screen par drag/resize karein)");
       }
     }
-  }
-
-  private void roundPill(TextView t, int color) {
-    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-    g.setColor(color);
-    g.setCornerRadius(0.02f * H);
-    t.setBackground(g);
   }
 
   private TextView makeText(int bg, int fg, float top, float bottom) {
