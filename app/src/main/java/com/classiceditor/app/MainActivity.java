@@ -1868,7 +1868,12 @@ public class MainActivity extends Activity {
       return;
     }
     if (index == 2) {          // button 3 = Opacity
+      if (selOverlay == null) { toast("Pehle layer select karo"); return; }
       openOpacityPanel();
+      return;
+    }
+    if (index == 3) {          // button 4 = Duplicate
+      duplicateSelectedLayer();
       return;
     }
     toast("Button " + (index + 1) + " (abhi kaam tay nahi)");
@@ -1988,6 +1993,7 @@ public class MainActivity extends Activity {
   }
 
   private void updateTimeline() {
+    updateLayerToolVisibility();
     updateDeleteBtn();
     updatePlayIcon();
     if (videoView == null || clips.isEmpty()) return;
