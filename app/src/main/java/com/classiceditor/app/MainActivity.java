@@ -1717,6 +1717,8 @@ public class MainActivity extends Activity {
   private ImageView trimModeButton;
   private View trimPlateBackground, trimLeftButton, trimRightButton, splitButton, freezeButton;
   private boolean trimPlateOpen = false;
+  private boolean trimSelectionState = false;
+  private Bitmap trimScissorOn, trimScissorOff;
 
   private float selectedRotation() {
     return selOverlay != null ? selOverlay.rotation : mainRot;
@@ -1898,9 +1900,16 @@ public class MainActivity extends Activity {
 
   private void updateTrimToolState() {
     boolean selected = hasTimelineSelection();
-    if (trimModeButton != null) {
+    if (trimModeButton != null && selected != trimSelectionState) {
+      trimSelectionState = selected;
       trimModeButton.setVisibility(selected ? View.VISIBLE : View.GONE);
-      trimModeButton.setImageBitmap(makeScissorIcon(selected));
+      if (selected) {
+        if (trimScissorOn == null) trimScissorOn = makeScissorIcon(true);
+        trimModeButton.setImageBitmap(trimScissorOn);
+      } else {
+        if (trimScissorOff == null) trimScissorOff = makeScissorIcon(false);
+        trimModeButton.setImageBitmap(trimScissorOff);
+      }
     }
     if (!selected && trimPlateOpen) setTrimPlateVisible(false);
   }
