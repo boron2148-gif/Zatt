@@ -415,10 +415,16 @@ public class MainActivity extends Activity {
     splitButton = findViewById(R.id.btnSplit);
     freezeButton = findViewById(R.id.btnFreeze);
     setTrimPlateVisible(false);
+    trimIdleButton = new ImageView(this);
+    trimIdleButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    trimIdleButton.setImageResource(R.drawable.trim_scissors_off);
+    place(trimIdleButton, 0.0813f, 0.1461f, 0.1375f, 0.2730f);
+    trimIdleButton.setVisibility(View.VISIBLE);
+    trimIdleButton.setClickable(false);
+
     trimModeButton = new ImageView(this);
     trimModeButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    trimModeButton.setPadding(dpx(10), dpx(10), dpx(10), dpx(10));
-    trimModeButton.setImageBitmap(makeScissorIcon(false));
+    trimModeButton.setImageResource(R.drawable.trim_scissors_on);
     place(trimModeButton, 0.0813f, 0.1461f, 0.1375f, 0.2730f);
     trimModeButton.setVisibility(View.GONE);
     trimModeButton.setOnClickListener(new View.OnClickListener() {
@@ -1714,7 +1720,7 @@ public class MainActivity extends Activity {
   private OpacityPanel opacityPanel;
   private ButtonStrip leftToolStrip;
   private boolean layerToolsVisible = false;
-  private ImageView trimModeButton;
+  private ImageView trimModeButton, trimIdleButton;
   private View trimPlateBackground, trimLeftButton, trimRightButton, splitButton, freezeButton;
   private boolean trimPlateOpen = false;
   private boolean trimSelectionState = false;
@@ -1903,37 +1909,12 @@ public class MainActivity extends Activity {
     if (trimModeButton != null && selected != trimSelectionState) {
       trimSelectionState = selected;
       trimModeButton.setVisibility(selected ? View.VISIBLE : View.GONE);
-      if (selected) {
-        if (trimScissorOn == null) trimScissorOn = makeScissorIcon(true);
-        trimModeButton.setImageBitmap(trimScissorOn);
-      } else {
-        if (trimScissorOff == null) trimScissorOff = makeScissorIcon(false);
-        trimModeButton.setImageBitmap(trimScissorOff);
-      }
+      // White PNG appears only while a timeline clip/layer is selected.
+      // Grey PNG remains visible underneath at all times.
     }
     if (!selected && trimPlateOpen) setTrimPlateVisible(false);
   }
 
-  private Bitmap makeScissorIcon(boolean active) {
-    int size = 128;
-    Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-    Canvas c = new Canvas(bitmap);
-    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    p.setColor(active ? 0xFFFFFFFF : 0xFF777777);
-    p.setStyle(Paint.Style.STROKE);
-    p.setStrokeWidth(12f);
-    p.setStrokeCap(Paint.Cap.ROUND);
-    p.setStrokeJoin(Paint.Join.ROUND);
-    c.drawCircle(34, 91, 23, p);
-    c.drawCircle(94, 91, 23, p);
-    c.drawLine(47, 76, 22, 13, p);
-    c.drawLine(81, 76, 106, 13, p);
-    c.drawLine(45, 76, 83, 42, p);
-    c.drawLine(83, 76, 45, 42, p);
-    p.setStyle(Paint.Style.FILL);
-    c.drawCircle(64, 59, 8, p);
-    return bitmap;
-  }
 
   private void onStripButton(int index) {
     if (index == 0) {          // button 1 = Layers
