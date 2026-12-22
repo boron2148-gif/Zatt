@@ -486,6 +486,7 @@ public class MainActivity extends Activity {
           clip.offX = layer.offX;
           clip.offY = layer.offY;
           clip.scale = layer.scale;
+          clip.rotation = layer.rotation;
           track.addClip(clip);
         } catch (Exception ignored) { }
       }
@@ -547,26 +548,13 @@ public class MainActivity extends Activity {
     return null;
   }
 
-  // ghumane ke baad poori video canvas ke andar aa jaye, isliye chhota karna
-  private float rotationFit() {
-    if (videoView == null || canvas == null || Math.abs(mainRot) < 0.01f) return 1f;
-    float vw = videoView.getWidth(), vh = videoView.getHeight();
-    float cw = canvas.getWidth(), ch = canvas.getHeight();
-    if (vw <= 0 || vh <= 0 || cw <= 0 || ch <= 0) return 1f;
-    double rad = Math.toRadians(mainRot);
-    float bw = (float) (Math.abs(vw * Math.cos(rad)) + Math.abs(vh * Math.sin(rad)));
-    float bh = (float) (Math.abs(vw * Math.sin(rad)) + Math.abs(vh * Math.cos(rad)));
-    return Math.max(0.05f, Math.min(1f, Math.min(cw / bw, ch / bh)));
-  }
-
   private void applyTransforms() {
     if (videoView != null) {
       videoView.setTranslationX(mainOffX);
       videoView.setTranslationY(mainOffY);
-      float fit = rotationFit();
       videoView.setRotation(mainRot);
-      videoView.setScaleX(mainScale * fit * (mainFlip ? -1f : 1f));
-      videoView.setScaleY(mainScale * fit);
+      videoView.setScaleX(mainScale * (mainFlip ? -1f : 1f));
+      videoView.setScaleY(mainScale);
     }
 
     for (Project.Track track : project.tracks) {
@@ -578,6 +566,7 @@ public class MainActivity extends Activity {
               imageLayer.setTranslationY(k.offY);
               imageLayer.setScaleX(k.scale);
               imageLayer.setScaleY(k.scale);
+              imageLayer.setRotation(k.rotation);
             } else if (!k.isImage) {
               for (VideoView vv : layerVideos) {
                 if (tagOf(k).equals(vv.getTag())) {
@@ -585,6 +574,7 @@ public class MainActivity extends Activity {
                   vv.setTranslationY(k.offY);
                   vv.setScaleX(k.scale);
                   vv.setScaleY(k.scale);
+                  vv.setRotation(k.rotation);
                   break;
                 }
               }
@@ -602,6 +592,7 @@ public class MainActivity extends Activity {
           textOverlay.setTranslationY(k.offY);
           textOverlay.setScaleX(k.scale);
           textOverlay.setScaleY(k.scale);
+          textOverlay.setRotation(k.rotation);
         }
       }
     }
@@ -669,12 +660,15 @@ public class MainActivity extends Activity {
 
     private boolean computeTargetRect(View target, RectF out) {
       if (target == null || target.getVisibility() != View.VISIBLE) return false;
-      float w = target.getWidth() * target.getScaleX();
-      float h = target.getHeight() * target.getScaleY();
+      float w = target.getWidth() * Math.abs(target.getScaleX());
+      float h = target.getHeight() * Math.abs(target.getScaleY());
       if (w <= 0 || h <= 0) return false;
+      double rad = Math.toRadians(target.getRotation());
+      float bw = (float) (Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad)));
+      float bh = (float) (Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad)));
       float cx = target.getLeft() + target.getWidth() / 2f + target.getTranslationX();
       float cy = target.getTop() + target.getHeight() / 2f + target.getTranslationY();
-      out.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f);
+      out.set(cx - bw / 2f, cy - bh / 2f, cx + bw / 2f, cy + bh / 2f);
       return true;
     }
 
@@ -1690,11 +1684,23 @@ public class MainActivity extends Activity {
   // ================= Rotate panel (button 2) =================
   private RotatePanel rotatePanel;
 
-  private void setMainRotation(float deg, boolean flip) {
+  private float selectedRotation() {
+    return selOverlay != null ? selOverlay.rotation : mainRot;
+  }
+
+  private boolean selectedFlip() {
+    return selOverlay == null && mainFlip;
+  }
+
+  private void setSelectedRotation(float deg, boolean flip) {
     while (deg > 180f) deg -= 360f;
     while (deg < -180f) deg += 360f;
-    mainRot = deg;
-    mainFlip = flip;
+    if (selOverlay != null) {
+      selOverlay.rotation = deg;
+    } else {
+      mainRot = deg;
+      mainFlip = flip;
+    }
     applyTransforms();
     if (tv != null) tv.invalidate();
   }
@@ -1704,12 +1710,13 @@ public class MainActivity extends Activity {
       toast("Pehle Media se video chuno");
       return;
     }
+    if (selOverlay != null && findTrackOf(selOverlay) == null) selOverlay = null;
     if (rotatePanel != null) return;
     FrameLayout host = (FrameLayout) findViewById(android.R.id.content);
     rotatePanel = new RotatePanel(this, new RotatePanel.Host() {
-      @Override public float angle() { return mainRot; }
-      @Override public boolean flipped() { return mainFlip; }
-      @Override public void apply(float degrees, boolean flip) { setMainRotation(degrees, flip); }
+      @Override public float angle() { return selectedRotation(); }
+      @Override public boolean flipped() { return selectedFlip(); }
+      @Override public void apply(float degrees, boolean flip) { setSelectedRotation(degrees, flip); }
       @Override public void close() { closeRotatePanel(); }
     });
     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
