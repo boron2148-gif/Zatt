@@ -129,6 +129,7 @@ public class MainActivity extends Activity {
   private boolean pendingPlay = false;
 
   private final Project project = new Project();
+  private ProjectData restoreData;
   private MediaPlayer musicPlayer;
   private boolean musicReady = false;
   private int W, H;
@@ -166,6 +167,17 @@ public class MainActivity extends Activity {
     project.addTrack("Audio Track", Project.TrackType.AUDIO);
     project.addTrack("Text Layer", Project.TrackType.TEXT);
     project.addTrack("Effect Layer", Project.TrackType.EFFECT);
+
+    if (getIntent().getBooleanExtra("restore_saved_project", false)) {
+      restoreData = ProjectData.load(this);
+      if (restoreData != null && !restoreData.sources.isEmpty()
+          && restoreData.sources.get(0) != null && restoreData.sources.get(0).length() > 0) {
+        try { videoUri = Uri.parse(restoreData.sources.get(0)); }
+        catch (Exception ignored) { restoreData = null; }
+      } else {
+        restoreData = null;
+      }
+    }
 
     setContentView(R.layout.activity_editor);
     overlay = (FrameLayout) findViewById(R.id.overlay);
@@ -225,6 +237,12 @@ public class MainActivity extends Activity {
       public void onFirstReady(long dMs, int vw, int vh) {
         durationMs = (int) dMs;
         if (durationMs <= 0 && videoUri != null) durationMs = (int) getMediaDurationMs(videoUri);
+        if (restoreData != null) {
+          ProjectData saved = restoreData;
+          restoreData = null;
+          restoreSavedProject(saved, dMs, vw, vh);
+          return;
+        }
         if (vw > 0 && vh > 0) setAspect(vh > vw ? 9f / 16f : 16f / 9f);
         clips.clear();
         clips.add(new int[]{0, durationMs, 0, 0});
@@ -420,6 +438,89 @@ public class MainActivity extends Activity {
     });
 
     handler.post(ticker);
+    if (restoreData != null && videoUri != null) {
+      videoView.loadSingle(videoUri);
+    }
+  }
+
+  private void restoreSavedProject(ProjectData saved, long firstDurationMs, int vw, int vh) {
+    try {
+      srcUris.clear();
+      srcDurs.clear();
+      clips.clear();
+      for (String source : saved.sources) {
+        if (source == null || source.trim().isEmpty()) continue;
+        Uri uri = Uri.parse(source);
+        srcUris.add(uri);
+        srcDurs.add((int) getMediaDurationMs(uri));
+      }
+      if (srcUris.isEmpty()) throw new IllegalStateException("No video source");
+      videoUri = srcUris.get(0);
+      if (srcDurs.get(0) <= 0) srcDurs.set(0, (int) firstDurationMs);
+
+      for (ProjectData.VClip c : saved.clips) {
+        if (c.srcIndex < 0 || c.srcIndex >= srcUris.size()) continue;
+        if (c.srcEndMs <= c.srcStartMs) continue;
+        clips.add(new int[]{c.srcStartMs, c.srcEndMs, c.srcIndex, c.transition});
+      }
+      if (clips.isEmpty()) {
+        int d = srcDurs.get(0) > 0 ? srcDurs.get(0) : (int) firstDurationMs;
+        clips.add(new int[]{0, d, 0, 0});
+      }
+
+      for (Project.Track track : project.tracks) track.clips.clear();
+      for (ProjectData.Layer layer : saved.layers) {
+        try {
+          Project.TrackType type = Project.TrackType.valueOf(layer.type);
+          if (type == Project.TrackType.VIDEO) continue;
+          Project.Track track = project.getTrack(type);
+          if (track == null) continue;
+          Project.Clip clip = new Project.Clip(layer.name, layer.uri, layer.startMs, layer.durationMs);
+          clip.text = layer.text;
+          clip.effectName = layer.effectName;
+          clip.trimInMs = layer.trimInMs;
+          clip.sourceDurMs = layer.sourceDurMs;
+          clip.seq = layer.seq;
+          clip.lane = layer.lane;
+          clip.isImage = layer.isImage;
+          clip.offX = layer.offX;
+          clip.offY = layer.offY;
+          clip.scale = layer.scale;
+          track.addClip(clip);
+        } catch (Exception ignored) { }
+      }
+
+      aspect = saved.aspect > 0f ? saved.aspect : 16f / 9f;
+      if (aspectBtn != null) aspectBtn.setText(aspect > 1f ? "16:9" : "9:16");
+      mainOffX = saved.mainOffX;
+      mainOffY = saved.mainOffY;
+      mainScale = saved.mainScale;
+      mainRot = saved.mainRot;
+      mainFlip = saved.mainFlipH;
+      v1Muted = saved.v1Muted;
+      durationMs = srcDurs.get(0) > 0 ? srcDurs.get(0) : (int) firstDurationMs;
+      cur = 0;
+      sel = clips.isEmpty() ? -1 : 0;
+      selOverlay = null;
+      tlTime = 0;
+      loadedSrc = 0;
+      switchingSrc = false;
+      switchingToClip = -1;
+      lastSeekTarget = -1;
+      playlistKey = "";
+      videoView.setClips(clips, srcUris, 0, 0);
+      playlistKey = clipsSignature();
+      videoView.setVolume(v1Muted ? 0f : 1f);
+      setAspect(aspect);
+      for (int i = 0; i < srcUris.size(); i++) loadThumbs(srcUris.get(i), i);
+      applyTransforms();
+      updateOverlays();
+      updateDeleteBtn();
+      if (tv != null) tv.invalidate();
+      toast("Saved project open ho gaya");
+    } catch (Exception e) {
+      toast("Project load nahi hua. Video permission check karein.");
+    }
   }
 
   private View getActivePreviewTarget() {
@@ -2833,8 +2934,10 @@ public class MainActivity extends Activity {
   }
 
   private void pickFile(String type, int code) {
-    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+    i.addCategory(Intent.CATEGORY_OPENABLE);
     i.setType(type);
+    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
     startActivityForResult(i, code);
   }
 
@@ -2862,6 +2965,10 @@ public class MainActivity extends Activity {
   protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
     if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+    try {
+      int grantFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+      if (grantFlags != 0) getContentResolver().takePersistableUriPermission(data.getData(), grantFlags);
+    } catch (Exception ignored) { }
 
     if (requestCode == PICK_VIDEO) {
       imageLayer.setVisibility(View.GONE);
