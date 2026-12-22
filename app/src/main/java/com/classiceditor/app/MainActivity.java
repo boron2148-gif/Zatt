@@ -3008,11 +3008,18 @@ public class MainActivity extends Activity {
   }
 
   private void pickFile(String type, int code) {
-    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-    i.addCategory(Intent.CATEGORY_OPENABLE);
-    i.setType(type);
-    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-    startActivityForResult(i, code);
+    if ("audio/*".equals(type)) {
+      Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(Intent.CATEGORY_OPENABLE);
+      i.setType(type);
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      startActivityForResult(i, code);
+      return;
+    }
+    Intent picker = new Intent(this, MediaPickerActivity.class);
+    picker.putExtra(MediaPickerActivity.EXTRA_FILTER,
+        code == PICK_LAYER_VIDEO ? "video" : code == PICK_IMAGE ? "image" : "all");
+    startActivityForResult(picker, code);
   }
 
   private void togglePlay() {
@@ -3043,6 +3050,12 @@ public class MainActivity extends Activity {
       int grantFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
       if (grantFlags != 0) getContentResolver().takePersistableUriPermission(data.getData(), grantFlags);
     } catch (Exception ignored) { }
+
+    String pickedKind = data.getStringExtra(MediaPickerActivity.EXTRA_KIND);
+    if (requestCode == PICK_VIDEO && "image".equals(pickedKind)) {
+      addPickedImageLayer(data.getData());
+      return;
+    }
 
     if (requestCode == PICK_VIDEO) {
       imageLayer.setVisibility(View.GONE);
@@ -3146,24 +3159,26 @@ public class MainActivity extends Activity {
       addMusic(data.getData());
 
     } else if (requestCode == PICK_IMAGE) {
-      if (clips.isEmpty()) {
-        toast("Pehle Media se main video add karo");
-        return;
-      }
-      Uri u = data.getData();
-      Project.Clip k = new Project.Clip("Image Layer", u.toString(), tlTime, layerLen());
-      k.isImage = true;
-      k.scale = 0.6f;
+      addPickedImageLayer(data.getData());
+    }
+  }
 
-      Project.Track ot = project.getTrack(Project.TrackType.OVERLAY);
-      if (ot != null) {
-        ot.addClip(k);
-        sel = -1;
-        selOverlay = k;
-        updateOverlays();
-        if (tv != null) tv.invalidate();
-        toast("Image layer add ho gayi (screen par drag/resize karein)");
-      }
+  private void addPickedImageLayer(Uri u) {
+    if (clips.isEmpty()) {
+      toast("Pehle Media se main video add karo");
+      return;
+    }
+    Project.Clip k = new Project.Clip("Image Layer", u.toString(), tlTime, layerLen());
+    k.isImage = true;
+    k.scale = 0.6f;
+    Project.Track ot = project.getTrack(Project.TrackType.OVERLAY);
+    if (ot != null) {
+      ot.addClip(k);
+      sel = -1;
+      selOverlay = k;
+      updateOverlays();
+      if (tv != null) tv.invalidate();
+      toast("Image layer add ho gayi (screen par drag/resize karein)");
     }
   }
 
