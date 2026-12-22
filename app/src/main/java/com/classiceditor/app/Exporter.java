@@ -213,7 +213,8 @@ public class Exporter {
 
         // ---- image aur text layers: bitmap ban kar poori video ke upar, sahi time par ----
         List<TextureOverlay> overlays = new ArrayList<TextureOverlay>();
-        int imageCount = 0, textCount = 0, videoLayerSkipped = 0;
+        final List<MediaMetadataRetriever> videoRetrievers = new ArrayList<MediaMetadataRetriever>();
+        int imageCount = 0, textCount = 0, videoLayerCount = 0;
         float cw = p.canvasW > 0 ? p.canvasW : outW;
         float ch = p.canvasH > 0 ? p.canvasH : outH;
         float f = outW / cw;                                   // preview ke pixel se export ke pixel
@@ -228,7 +229,74 @@ public class Exporter {
             if (l.startMs >= totalMs || l.durationMs <= 0) continue;
             Bitmap bmp = null;
             if ("OVERLAY".equals(l.type) && !l.isImage) {
-                videoLayerSkipped++;
+                if (l.uri == null || l.uri.length() == 0) continue;
+                final MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                try {
+                    retriever.setDataSource(ctx, Uri.parse(l.uri));
+                } catch (Exception videoOpenError) {
+                    try { retriever.release(); } catch (Exception ignored) { }
+                    continue;
+                }
+                videoRetrievers.add(retriever);
+
+                final long layerStartUs = l.startMs * 1000L;
+                final long layerEndUs = l.endMs() * 1000L;
+                final long sourceStartUs = l.trimInMs * 1000L;
+                final float layerScale = l.scale;
+                final float layerRotation = l.rotation;
+                final int targetW = Math.max(2, Math.round(cw * 0.5f * layerScale * f));
+                final int targetH = Math.max(2, Math.round((cw * 0.5f / p.aspect) * layerScale * f));
+                final float centerX = outW / 2f + l.offX * f;
+                final float centerY = outH / 2f + l.offY * f;
+                final float anchorX = (centerX / outW) * 2f - 1f;
+                final float anchorY = 1f - (centerY / outH) * 2f;
+                final OverlaySettings videoOn = new OverlaySettings.Builder()
+                        .setOverlayFrameAnchor(0f, 0f)
+                        .setBackgroundFrameAnchor(anchorX, anchorY)
+                        .build();
+                final OverlaySettings videoOff = new OverlaySettings.Builder()
+                        .setOverlayFrameAnchor(0f, 0f)
+                        .setBackgroundFrameAnchor(anchorX, anchorY)
+                        .setAlphaScale(0f)
+                        .build();
+                final Bitmap emptyFrame = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+                overlays.add(new TextureOverlay() {
+                    @Override
+                    public Bitmap getBitmap(long presentationTimeUs) {
+                        if (presentationTimeUs < layerStartUs || presentationTimeUs >= layerEndUs) {
+                            return emptyFrame;
+                        }
+                        long sourceTimeUs = sourceStartUs + (presentationTimeUs - layerStartUs);
+                        Bitmap frame = null;
+                        try {
+                            frame = retriever.getFrameAtTime(sourceTimeUs,
+                                    MediaMetadataRetriever.OPTION_CLOSEST);
+                            if (frame == null) return emptyFrame;
+                            Bitmap scaled = Bitmap.createScaledBitmap(frame, targetW, targetH, true);
+                            if (scaled != frame) frame.recycle();
+                            frame = scaled;
+                            if (Math.abs(layerRotation) > 0.01f) {
+                                Matrix matrix = new Matrix();
+                                matrix.setRotate(layerRotation);
+                                Bitmap rotated = Bitmap.createBitmap(frame, 0, 0,
+                                        frame.getWidth(), frame.getHeight(), matrix, true);
+                                if (rotated != frame) frame.recycle();
+                                frame = rotated;
+                            }
+                            return frame;
+                        } catch (Exception frameError) {
+                            if (frame != null && !frame.isRecycled()) frame.recycle();
+                            return emptyFrame;
+                        }
+                    }
+
+                    @Override
+                    public OverlaySettings getOverlaySettings(long presentationTimeUs) {
+                        return (presentationTimeUs >= layerStartUs && presentationTimeUs < layerEndUs)
+                                ? videoOn : videoOff;
+                    }
+                });
+                videoLayerCount++;
                 continue;
             } else if ("OVERLAY".equals(l.type)) {
                 int[] wh = imageSize(ctx, l.uri);
@@ -284,8 +352,8 @@ public class Exporter {
         if (imageCount + textCount > 0) {
             note = (note.length() > 0 ? note + ". " : "") + imageCount + " image, " + textCount + " text judi";
         }
-        if (videoLayerSkipped > 0) {
-            note = (note.length() > 0 ? note + ". " : "") + "video layer abhi nahi judti";
+        if (videoLayerCount > 0) {
+            note = (note.length() > 0 ? note + ". " : "") + videoLayerCount + " video layer judi";
         }
 
         Composition.Builder compBuilder = new Composition.Builder(sequences)
@@ -312,6 +380,9 @@ public class Exporter {
                     public void onCompleted(Composition composition, ExportResult exportResult) {
                         running = false;
                         handler.removeCallbacksAndMessages(null);
+                        for (MediaMetadataRetriever r : videoRetrievers) {
+                            try { r.release(); } catch (Exception ignored) { }
+                        }
                         cb.onDone(outFile);
                     }
 
@@ -320,6 +391,9 @@ public class Exporter {
                                         ExportException exportException) {
                         running = false;
                         handler.removeCallbacksAndMessages(null);
+                        for (MediaMetadataRetriever r : videoRetrievers) {
+                            try { r.release(); } catch (Exception ignored) { }
+                        }
                         if (outFile != null && outFile.exists()) outFile.delete();
                         cb.onError("Export fail: " + exportException.getMessage());
                     }
