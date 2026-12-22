@@ -29,12 +29,14 @@ public class ButtonStrip extends View {
     private float scroll = 0f;
     private float downY, lastY;
     private boolean moved = false;
-    private int pressed = -1;\n    private final boolean[] buttonVisible = new boolean[COUNT];
+    private int pressed = -1;
+    private final boolean[] buttonVisible = new boolean[COUNT];
 
     public ButtonStrip(Context c, Listener l, Bitmap[] icons) {
         super(c);
         this.listener = l;
         this.icons = icons;
+        for (int i = 0; i < COUNT; i++) buttonVisible[i] = true;
     }
 
     private float cellH() {
@@ -45,9 +47,16 @@ public class ButtonStrip extends View {
         return Math.max(0f, cellH() * (COUNT - VISIBLE));
     }
 
+    public void setButtonVisible(int index, boolean visible) {
+        if (index < 0 || index >= COUNT || buttonVisible[index] == visible) return;
+        buttonVisible[index] = visible;
+        if (!visible && pressed == index) pressed = -1;
+        invalidate();
+    }
+
     private int indexAt(float y) {
         int i = (int) ((y + scroll) / cellH());
-        return (i < 0 || i >= COUNT) ? -1 : i;
+        return (i < 0 || i >= COUNT || !buttonVisible[i]) ? -1 : i;
     }
 
     @Override
