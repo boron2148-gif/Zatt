@@ -19,6 +19,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.effect.BitmapOverlay;
+import androidx.media3.effect.FrameDropEffect;
 import androidx.media3.effect.OverlayEffect;
 import androidx.media3.effect.OverlaySettings;
 import androidx.media3.effect.Presentation;
@@ -53,15 +54,14 @@ import java.util.TreeMap;
 import java.util.List;
 
 /**
- * Render (Step 6): V1 ke clips + awaaz + music + image layers + text + rotate/flip.
- * Video layers, effects, fps, music ka volume aur zoom/move abhi nahi lagte (agle steps).
+ * Render: V1 clips, audio, music, overlays, transforms and selectable output frame rate.
  */
 public class Exporter {
 
     public static class Config {
         public String name = "vidzok_001";   // output file ka naam (bina .mp4)
         public int height = 1080;            // 2160 (4K), 1440 (2K), 1080, 720, 480
-        public int fps = 30;                 // abhi lagta nahi (agle step me)
+        public int fps = 30;                 // output ka maximum target FPS (24/30/60)
         public int bitrateMbps = 10;
     }
 
@@ -358,12 +358,17 @@ public class Exporter {
 
         Composition.Builder compBuilder = new Composition.Builder(sequences)
                 .experimentalSetForceAudioTrack(forceAudio);
+
+        // FPS selector ko final composed video par apply karo, taaki base clips aur
+        // overlay composition dono selected maximum frame rate follow karein.
+        List<AudioProcessor> noAudioFx = new ArrayList<AudioProcessor>();
+        List<Effect> videoFx = new ArrayList<Effect>();
+        int targetFps = (cfg.fps == 24 || cfg.fps == 30 || cfg.fps == 60) ? cfg.fps : 30;
+        videoFx.add(FrameDropEffect.createDefaultFrameDropEffect((float) targetFps));
         if (!overlays.isEmpty()) {
-            List<AudioProcessor> noAudioFx = new ArrayList<AudioProcessor>();
-            List<Effect> videoFx = new ArrayList<Effect>();
             videoFx.add(new OverlayEffect(ImmutableList.copyOf(overlays)));
-            compBuilder.setEffects(new Effects(noAudioFx, videoFx));
         }
+        compBuilder.setEffects(new Effects(noAudioFx, videoFx));
         Composition composition = compBuilder.build();
 
         VideoEncoderSettings enc = new VideoEncoderSettings.Builder()
