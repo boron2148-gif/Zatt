@@ -503,7 +503,7 @@ public class MainActivity extends Activity {
       cur = 0;
       sel = clips.isEmpty() ? -1 : 0;
       selOverlay = null;
-      tlTime = 0;
+      tlTime = (int) Math.max(0L, Math.min(saved.playheadMs, totalMs()));
       loadedSrc = 0;
       switchingSrc = false;
       switchingToClip = -1;
@@ -511,6 +511,7 @@ public class MainActivity extends Activity {
       playlistKey = "";
       videoView.setClips(clips, srcUris, 0, 0);
       playlistKey = clipsSignature();
+      setTimeline(tlTime);
       videoView.setVolume(v1Muted ? 0f : 1f);
       setAspect(aspect);
       for (int i = 0; i < srcUris.size(); i++) loadThumbs(srcUris.get(i), i);
@@ -2901,6 +2902,7 @@ public class MainActivity extends Activity {
     d.canvasW = canvas != null ? canvas.getWidth() : 0;
     d.canvasH = canvas != null ? canvas.getHeight() : 0;
     d.totalMs = totalMs();
+    d.playheadMs = tlTime;
     d.v1Muted = v1Muted;
     d.textPx = textOverlay != null ? textOverlay.getTextSize() : 0.05f * H;
     d.mainOffX = mainOffX;
