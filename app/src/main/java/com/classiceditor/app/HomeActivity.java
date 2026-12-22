@@ -121,9 +121,9 @@ public class HomeActivity extends Activity {
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Toast.makeText(HomeActivity.this,
-                        "Project details shown. Full resume needs editor loading support.",
-                        Toast.LENGTH_LONG).show();
+                Intent intent = new Intent(HomeActivity.this, MainActivity.class);
+                intent.putExtra("restore_saved_project", true);
+                startActivity(intent);
             }
         });
 
