@@ -85,6 +85,7 @@ public class ProjectSaver {
                         ko.put("offY", k.offY);
                         ko.put("scale", k.scale);
                         ko.put("rotation", k.rotation);
+                        ko.put("alpha", k.alpha);
                         ko.put("seq", k.seq);
                         ko.put("lane", k.lane);
                         kc.put(ko);
