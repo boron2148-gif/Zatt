@@ -244,6 +244,7 @@ public class Exporter {
                 final long sourceStartUs = l.trimInMs * 1000L;
                 final float layerScale = l.scale;
                 final float layerRotation = l.rotation;
+                final float layerAlpha = Math.max(0f, Math.min(1f, l.alpha));
                 final int targetW = Math.max(2, Math.round(cw * 0.5f * layerScale * f));
                 final int targetH = Math.max(2, Math.round((cw * 0.5f / p.aspect) * layerScale * f));
                 final float centerX = outW / 2f + l.offX * f;
@@ -253,6 +254,7 @@ public class Exporter {
                 final OverlaySettings videoOn = new OverlaySettings.Builder()
                         .setOverlayFrameAnchor(0f, 0f)
                         .setBackgroundFrameAnchor(anchorX, anchorY)
+                        .setAlphaScale(layerAlpha)
                         .build();
                 final OverlaySettings videoOff = new OverlaySettings.Builder()
                         .setOverlayFrameAnchor(0f, 0f)
@@ -325,9 +327,11 @@ public class Exporter {
             float cy = outH / 2f + l.offY * f;
             float ax = (cx / outW) * 2f - 1f;                      // -1..1, y upar ki taraf
             float ay = 1f - (cy / outH) * 2f;
+            final float layerAlpha = Math.max(0f, Math.min(1f, l.alpha));
             final OverlaySettings on = new OverlaySettings.Builder()
                     .setOverlayFrameAnchor(0f, 0f)
                     .setBackgroundFrameAnchor(ax, ay)
+                    .setAlphaScale(layerAlpha)
                     .build();
             final OverlaySettings off = new OverlaySettings.Builder()
                     .setOverlayFrameAnchor(0f, 0f)
