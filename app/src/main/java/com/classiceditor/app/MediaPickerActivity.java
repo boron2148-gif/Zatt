@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -22,6 +25,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MediaPickerActivity extends Activity {
   public static final String EXTRA_FILTER = "media_filter";
@@ -32,6 +37,9 @@ public class MediaPickerActivity extends Activity {
   private String tab = "all";
   private GridLayout grid;
   private final ArrayList<Item> items = new ArrayList<Item>();
+  private final ExecutorService mediaExecutor = Executors.newFixedThreadPool(3);
+  private final Handler mainHandler = new Handler(Looper.getMainLooper());
+  private int loadGeneration = 0;
 
   private static class Item {
     Uri uri;
@@ -156,40 +164,52 @@ public class MediaPickerActivity extends Activity {
     });
   }
 
+  // MediaStore queries and thumbnail decoding must never run on the UI thread.
   private void loadItems() {
-    items.clear();
-    if (!"videos".equals(tab)) queryCollection(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image");
-    if (!"images".equals(tab) && !"bg".equals(tab)) queryCollection(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "video");
-    java.util.Collections.sort(items, (a, b) -> Long.compare(b.date, a.date));
-    renderGrid();
+    final int generation = ++loadGeneration;
+    grid.removeAllViews();
+    showEmpty("Loading media...");
+    final String selectedTab = tab;
+    mediaExecutor.execute(new Runnable() {
+      @Override public void run() {
+        final ArrayList<Item> loaded = new ArrayList<Item>();
+        if (!"videos".equals(selectedTab)) queryCollection(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image", loaded);
+        if (!"images".equals(selectedTab) && !"bg".equals(selectedTab)) queryCollection(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "video", loaded);
+        java.util.Collections.sort(loaded, (a, b) -> Long.compare(b.date, a.date));
+        mainHandler.post(new Runnable() {
+          @Override public void run() {
+            if (isFinishing() || generation != loadGeneration) return;
+            items.clear();
+            items.addAll(loaded);
+            renderGrid();
+          }
+        });
+      }
+    });
   }
 
-  private void queryCollection(Uri collection, String kind) {
-    String[] projection = {
-        MediaStore.MediaColumns._ID,
-        MediaStore.MediaColumns.DISPLAY_NAME,
-        MediaStore.MediaColumns.DATE_ADDED
-    };
+  private void queryCollection(Uri collection, String kind, ArrayList<Item> destination) {
+    String[] projection = { MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_ADDED };
     Cursor cursor = null;
     try {
-      cursor = getContentResolver().query(collection, projection, null, null,
-          MediaStore.MediaColumns.DATE_ADDED + " DESC");
+      cursor = getContentResolver().query(collection, projection, null, null, MediaStore.MediaColumns.DATE_ADDED + " DESC");
       if (cursor == null) return;
       int idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID);
       int nameCol = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
       int dateCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED);
-      while (cursor.moveToNext()) {
+      // Bound the first gallery load so devices with huge libraries stay responsive.
+      while (cursor.moveToNext() && destination.size() < 300) {
         Item item = new Item();
         item.kind = kind;
         item.uri = ContentUris.withAppendedId(collection, cursor.getLong(idCol));
         item.name = nameCol >= 0 ? cursor.getString(nameCol) : "";
         item.date = dateCol >= 0 ? cursor.getLong(dateCol) : 0L;
-        items.add(item);
+        destination.add(item);
       }
     } catch (SecurityException denied) {
-      // Android 14+ may grant access only to user-selected media.
+      // The user may have granted access to selected media only.
     } catch (Exception ignored) {
-      // Keep the picker open if a provider returns an unsupported column.
+      // Keep the picker alive if a media provider returns an error.
     } finally {
       if (cursor != null) cursor.close();
     }
@@ -208,19 +228,35 @@ public class MediaPickerActivity extends Activity {
       lp.setMargins(dp(1), dp(1), dp(1), dp(1));
       grid.addView(tile, lp);
 
-      ImageView thumb = new ImageView(this);
+      final ImageView thumb = new ImageView(this);
       thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+      thumb.setTag(item.uri.toString());
+      thumb.setBackgroundColor(0xFF252525);
       tile.addView(thumb, new FrameLayout.LayoutParams(-1, -1));
-      try {
-        if (Build.VERSION.SDK_INT >= 29) {
-          thumb.setImageBitmap(getContentResolver().loadThumbnail(item.uri,
-              new android.util.Size(Math.max(1, cell), Math.max(1, (int)(cell * .72f))), null));
-        } else {
-          thumb.setImageURI(item.uri);
+      final int thumbWidth = Math.max(1, cell);
+      final int thumbHeight = Math.max(1, (int)(cell * .72f));
+      mediaExecutor.execute(new Runnable() {
+        @Override public void run() {
+          Bitmap bitmap = null;
+          try {
+            if (Build.VERSION.SDK_INT >= 29) {
+              bitmap = getContentResolver().loadThumbnail(item.uri, new android.util.Size(thumbWidth, thumbHeight), null);
+            } else {
+              android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+              options.inSampleSize = 4;
+              try (java.io.InputStream in = getContentResolver().openInputStream(item.uri)) {
+                if (in != null) bitmap = android.graphics.BitmapFactory.decodeStream(in, null, options);
+              }
+            }
+          } catch (Exception ignored) { }
+          final Bitmap result = bitmap;
+          mainHandler.post(new Runnable() {
+            @Override public void run() {
+              if (!isFinishing() && result != null && item.uri.toString().equals(thumb.getTag())) thumb.setImageBitmap(result);
+            }
+          });
         }
-      } catch (Exception ignored) {
-        thumb.setBackgroundColor(0xFF252525);
-      }
+      });
 
       if ("video".equals(item.kind)) {
         TextView badge = new TextView(this);
@@ -242,6 +278,12 @@ public class MediaPickerActivity extends Activity {
       });
     }
     if (items.isEmpty()) showEmpty("No media found");
+  }
+
+  @Override protected void onDestroy() {
+    loadGeneration++;
+    mediaExecutor.shutdownNow();
+    super.onDestroy();
   }
 
   private void showEmpty(String message) {
