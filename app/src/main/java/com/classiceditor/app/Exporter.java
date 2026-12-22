@@ -260,7 +260,7 @@ public class Exporter {
                         .setAlphaScale(0f)
                         .build();
                 final Bitmap emptyFrame = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
-                overlays.add(new TextureOverlay() {
+                overlays.add(new BitmapOverlay() {
                     @Override
                     public Bitmap getBitmap(long presentationTimeUs) {
                         if (presentationTimeUs < layerStartUs || presentationTimeUs >= layerEndUs) {
