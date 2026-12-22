@@ -45,6 +45,7 @@ public class ProjectData {
         public boolean isImage;
         public float offX, offY, scale = 1f;   // offX/offY canvas ke pixel me
         public float rotation;                 // layer rotation in degrees
+        public float alpha = 1f;                // opacity 0..1
 
         public long endMs() {
             return startMs + durationMs;
@@ -173,6 +174,7 @@ public class ProjectData {
                         l.offY = (float) ko.optDouble("offY", 0);
                         l.scale = (float) ko.optDouble("scale", 1);
                         l.rotation = (float) ko.optDouble("rotation", 0);
+                        l.alpha = (float) ko.optDouble("alpha", 1);
                         p.layers.add(l);
                     }
                 }
