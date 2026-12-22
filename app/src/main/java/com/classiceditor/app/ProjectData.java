@@ -59,6 +59,7 @@ public class ProjectData {
     public int canvasW, canvasH;               // preview canvas ka size (offX/offY isi ke hisaab se)
     public float mainOffX, mainOffY, mainScale = 1f;
     public long totalMs;
+    public long playheadMs;
     public final List<String> sources = new ArrayList<String>();
     public final List<VClip> clips = new ArrayList<VClip>();
     public final List<Layer> layers = new ArrayList<Layer>();
@@ -121,6 +122,7 @@ public class ProjectData {
             p.mainOffY = (float) o.optDouble("mainOffY", 0);
             p.mainScale = (float) o.optDouble("mainScale", 1);
             p.totalMs = o.optLong("totalMs", 0L);
+            p.playheadMs = o.optLong("playheadMs", 0L);
 
             JSONArray sa = o.optJSONArray("sources");
             if (sa != null) {
