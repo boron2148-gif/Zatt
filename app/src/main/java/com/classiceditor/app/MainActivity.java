@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
   }
   private boolean wasPlaying = false;
 
-  private final List<LayerLayerVideoView> layerVideos = new ArrayList<>();
+  private final List<LayerVideoView> layerVideos = new ArrayList<>();
   private final Map<String, Boolean> layerReadyMap = new HashMap<>();
 
   private ImageView imageLayer;
@@ -532,7 +532,7 @@ public class MainActivity extends Activity {
           return imageLayer;
         }
         if (!selOverlay.isImage) {
-          for (LayerLayerVideoView vv : layerVideos) {
+          for (LayerVideoView vv : layerVideos) {
             if (tagOf(selOverlay).equals(vv.getTag()) && vv.getVisibility() == View.VISIBLE) {
               return vv;
             }
@@ -2248,7 +2248,7 @@ public class MainActivity extends Activity {
     });
 
     for (int i = layerVideos.size() - 1; i >= 0; i--) {
-      LayerLayerVideoView vv = layerVideos.get(i);
+      LayerVideoView vv = layerVideos.get(i);
       boolean isStillActive = false;
       for (Project.Clip k : activeClips) {
         if (!k.isImage && tagOf(k).equals(vv.getTag())) {
@@ -2269,7 +2269,7 @@ public class MainActivity extends Activity {
       Project.Clip k = activeClips.get(i);
       if (!k.isImage && k.uri != null) {
         LayerVideoView vv = null;
-        for (LayerLayerVideoView v : layerVideos) {
+        for (LayerVideoView v : layerVideos) {
           if (tagOf(k).equals(v.getTag())) {
             vv = v;
             break;
@@ -2277,7 +2277,7 @@ public class MainActivity extends Activity {
         }
 
         if (vv == null) {
-          vv = new LayerLayerVideoView(this);
+          vv = new LayerVideoView(this);
           vv.setTag(tagOf(k));
           
 
@@ -2364,7 +2364,7 @@ public class MainActivity extends Activity {
           if (k == activeImgClip && imageLayer != null
               && imageLayer.getVisibility() == View.VISIBLE) imageLayer.bringToFront();
         } else {
-          for (LayerLayerVideoView vv2 : layerVideos) {
+          for (LayerVideoView vv2 : layerVideos) {
             if (k.uri != null && tagOf(k).equals(vv2.getTag())) vv2.bringToFront();
           }
         }
@@ -2433,7 +2433,7 @@ public class MainActivity extends Activity {
   private String lastZKey = "";
   private final java.util.HashMap<String, Long> layerSeekAt = new java.util.HashMap<String, Long>();
 
-  private void layerSeek(LayerLayerVideoView vv, int pos) {
+  private void layerSeek(LayerVideoView vv, int pos) {
     String key = String.valueOf(vv.getTag());
     long now = SystemClock.uptimeMillis();
     Long last = layerSeekAt.get(key);
