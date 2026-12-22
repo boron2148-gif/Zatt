@@ -31,6 +31,7 @@ public class Project {
     public float offX = 0f;
     public float offY = 0f;
     public float scale = 1f;
+    public float rotation = 0f;
 
     public Clip(String name, String uri, long startMs, long durationMs) {
       this.name = name;
