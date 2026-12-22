@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.text.Layout;
@@ -243,6 +244,14 @@ public class Exporter {
                 if (bmp != null) textCount++;
             }
             if (bmp == null) continue;
+            if (Math.abs(l.rotation) > 0.01f) {
+                Matrix rotateMatrix = new Matrix();
+                rotateMatrix.setRotate(l.rotation);
+                Bitmap rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(),
+                        rotateMatrix, true);
+                if (rotated != bmp) bmp.recycle();
+                bmp = rotated;
+            }
 
             float cx = outW / 2f + l.offX * f;                     // layer ka center
             float cy = outH / 2f + l.offY * f;
