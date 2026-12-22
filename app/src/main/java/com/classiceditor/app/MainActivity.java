@@ -355,14 +355,16 @@ public class MainActivity extends Activity {
     Bitmap[] stripIcons = new Bitmap[ButtonStrip.COUNT];
     stripIcons[0] = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.layer_icon);
     stripIcons[1] = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.rotate_icon);
-    stripIcons[2] = makeOpacityIcon();
-    ButtonStrip leftStrip = new ButtonStrip(this, new ButtonStrip.Listener() {
+    stripIcons[2] = makeOpacityIcon();\n    stripIcons[3] = makeDuplicateIcon();
+    leftToolStrip = new ButtonStrip(this, new ButtonStrip.Listener() {
       @Override
       public void onButton(int index) {
         onStripButton(index);
       }
     }, stripIcons);
-    place(leftStrip, 0.1495f, 0.052f, 0.2055f, 0.602f);
+    leftToolStrip.setButtonVisible(2, false);
+    leftToolStrip.setButtonVisible(3, false);
+    place(leftToolStrip, 0.1495f, 0.052f, 0.2055f, 0.602f);
     findViewById(R.id.btnUndo).setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) { undo(); }
@@ -1689,6 +1691,8 @@ public class MainActivity extends Activity {
   // ================= Rotate panel (button 2) =================
   private RotatePanel rotatePanel;
   private OpacityPanel opacityPanel;
+  private ButtonStrip leftToolStrip;
+  private boolean layerToolsVisible = false;
 
   private float selectedRotation() {
     return selOverlay != null ? selOverlay.rotation : mainRot;
@@ -1798,7 +1802,7 @@ public class MainActivity extends Activity {
   }
 
 
-  private void onStripButton(int index) {
+  private Bitmap makeDuplicateIcon() {\n    int n = 128;\n    Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);\n    Canvas c = new Canvas(b);\n    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);\n    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(10f); p.setColor(0xFFFFFFFF);\n    c.drawRoundRect(new RectF(16, 12, 82, 78), 14, 14, p);\n    c.drawRoundRect(new RectF(46, 48, 112, 114), 14, 14, p);\n    return b;\n  }\n\n  private void updateLayerToolVisibility() {\n    boolean show = selOverlay != null && findTrackOf(selOverlay) != null;\n    if (show == layerToolsVisible) return;\n    layerToolsVisible = show;\n    if (leftToolStrip != null) {\n      leftToolStrip.setButtonVisible(2, show);\n      leftToolStrip.setButtonVisible(3, show);\n    }\n    if (!show && opacityPanel != null) closeOpacityPanel();\n  }\n\n  private void duplicateSelectedLayer() {\n    if (selOverlay == null) { toast("Pehle layer select karo"); return; }\n    Project.TrackType type = findTrackOf(selOverlay);\n    Project.Track track = type == null ? null : project.getTrack(type);\n    if (track == null) { toast("Selected layer nahi mili"); return; }\n    Project.Clip source = selOverlay;\n    Project.Clip copy = new Project.Clip(\n        (source.name == null ? "Layer" : source.name) + " Copy",\n        source.uri, source.startMs, source.durationMs);\n    copy.text = source.text;\n    copy.effectName = source.effectName;\n    copy.trimInMs = source.trimInMs;\n    copy.sourceDurMs = source.sourceDurMs;\n    copy.isImage = source.isImage;\n    copy.offX = source.offX + dpToolOffset();\n    copy.offY = source.offY + dpToolOffset();\n    copy.scale = source.scale;\n    copy.rotation = source.rotation;\n    copy.alpha = source.alpha;\n    copy.lane = -1;\n    track.addClip(copy);\n    sel = -1;\n    selOverlay = copy;\n    updateOverlays();\n    updateLayerToolVisibility();\n    if (tv != null) tv.invalidate();\n    toast("Layer duplicate ho gayi");\n  }\n\n  private float dpToolOffset() {\n    return 18f * getResources().getDisplayMetrics().density;\n  }\n\n  private void onStripButton(int index) {
     if (index == 0) {          // button 1 = Layers
       openLayerPopup();
       return;
