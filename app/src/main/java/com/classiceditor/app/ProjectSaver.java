@@ -23,6 +23,7 @@ public class ProjectSaver {
         public float aspect = 16f / 9f;
         public int canvasW, canvasH;                                   // preview canvas ka size (pixel)
         public long totalMs;
+        public long playheadMs;
         public boolean v1Muted;
         public float textPx;
         public float mainOffX, mainOffY, mainScale = 1f, mainRot;
@@ -42,6 +43,7 @@ public class ProjectSaver {
             o.put("canvasW", d.canvasW);
             o.put("canvasH", d.canvasH);
             o.put("totalMs", d.totalMs);
+            o.put("playheadMs", d.playheadMs);
             o.put("v1Muted", d.v1Muted);
             o.put("textPx", d.textPx);
             o.put("mainOffX", d.mainOffX);
