@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
   }
   private boolean wasPlaying = false;
 
-  private final List<LayerVideoView> layerVideos = new ArrayList<>();
+  private final List<LayerLayerVideoView> layerVideos = new ArrayList<>();
   private final Map<String, Boolean> layerReadyMap = new HashMap<>();
 
   private ImageView imageLayer;
@@ -532,7 +532,7 @@ public class MainActivity extends Activity {
           return imageLayer;
         }
         if (!selOverlay.isImage) {
-          for (LayerVideoView vv : layerVideos) {
+          for (LayerLayerVideoView vv : layerVideos) {
             if (tagOf(selOverlay).equals(vv.getTag()) && vv.getVisibility() == View.VISIBLE) {
               return vv;
             }
@@ -568,7 +568,7 @@ public class MainActivity extends Activity {
               imageLayer.setScaleY(k.scale);
               imageLayer.setRotation(k.rotation);
             } else if (!k.isImage) {
-              for (VideoView vv : layerVideos) {
+              for (LayerVideoView vv : layerVideos) {
                 if (tagOf(k).equals(vv.getTag())) {
                   vv.setTranslationX(k.offX);
                   vv.setTranslationY(k.offY);
@@ -797,7 +797,7 @@ public class MainActivity extends Activity {
               if (k.isImage) {
                 if (computeTargetRect(imageLayer, r) && r.contains(x, y)) return k;
               } else {
-                for (VideoView vv : layerVideos) {
+                for (LayerVideoView vv : layerVideos) {
                   if (tagOf(k).equals(vv.getTag()) && computeTargetRect(vv, r) && r.contains(x, y)) return k;
                 }
               }
@@ -2248,7 +2248,7 @@ public class MainActivity extends Activity {
     });
 
     for (int i = layerVideos.size() - 1; i >= 0; i--) {
-      LayerVideoView vv = layerVideos.get(i);
+      LayerLayerVideoView vv = layerVideos.get(i);
       boolean isStillActive = false;
       for (Project.Clip k : activeClips) {
         if (!k.isImage && tagOf(k).equals(vv.getTag())) {
@@ -2268,8 +2268,8 @@ public class MainActivity extends Activity {
     for (int i = 0; i < activeClips.size(); i++) {
       Project.Clip k = activeClips.get(i);
       if (!k.isImage && k.uri != null) {
-        VideoView vv = null;
-        for (LayerVideoView v : layerVideos) {
+        LayerVideoView vv = null;
+        for (LayerLayerVideoView v : layerVideos) {
           if (tagOf(k).equals(v.getTag())) {
             vv = v;
             break;
@@ -2277,7 +2277,7 @@ public class MainActivity extends Activity {
         }
 
         if (vv == null) {
-          vv = new LayerVideoView(this);
+          vv = new LayerLayerVideoView(this);
           vv.setTag(tagOf(k));
           
 
@@ -2295,7 +2295,7 @@ public class MainActivity extends Activity {
           canvas.addView(vv, pp);
 
           final String uriTag = tagOf(k);
-          final VideoView finalVv = vv;
+          final LayerVideoView finalVv = vv;
           vv.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
             @Override
             public void onPrepared(MediaPlayer mp) {
@@ -2364,7 +2364,7 @@ public class MainActivity extends Activity {
           if (k == activeImgClip && imageLayer != null
               && imageLayer.getVisibility() == View.VISIBLE) imageLayer.bringToFront();
         } else {
-          for (LayerVideoView vv2 : layerVideos) {
+          for (LayerLayerVideoView vv2 : layerVideos) {
             if (k.uri != null && tagOf(k).equals(vv2.getTag())) vv2.bringToFront();
           }
         }
@@ -2433,7 +2433,7 @@ public class MainActivity extends Activity {
   private String lastZKey = "";
   private final java.util.HashMap<String, Long> layerSeekAt = new java.util.HashMap<String, Long>();
 
-  private void layerSeek(LayerVideoView vv, int pos) {
+  private void layerSeek(LayerLayerVideoView vv, int pos) {
     String key = String.valueOf(vv.getTag());
     long now = SystemClock.uptimeMillis();
     Long last = layerSeekAt.get(key);
@@ -2917,7 +2917,7 @@ public class MainActivity extends Activity {
   private void openHome() {
     handler.removeCallbacks(ticker);
     if (videoView != null) videoView.pause();
-    for (VideoView vv : layerVideos) vv.stopPlayback();
+    for (LayerVideoView vv : layerVideos) vv.stopPlayback();
     Intent i = new Intent(this, HomeActivity.class);
     i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     startActivity(i);
@@ -2980,7 +2980,7 @@ public class MainActivity extends Activity {
 
     if (requestCode == PICK_VIDEO) {
       imageLayer.setVisibility(View.GONE);
-      for (VideoView vv : layerVideos) {
+      for (LayerVideoView vv : layerVideos) {
         vv.stopPlayback();
         canvas.removeView(vv);
       }
