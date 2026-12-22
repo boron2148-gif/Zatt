@@ -355,6 +355,7 @@ public class MainActivity extends Activity {
     Bitmap[] stripIcons = new Bitmap[ButtonStrip.COUNT];
     stripIcons[0] = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.layer_icon);
     stripIcons[1] = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.rotate_icon);
+    stripIcons[2] = makeOpacityIcon();
     ButtonStrip leftStrip = new ButtonStrip(this, new ButtonStrip.Listener() {
       @Override
       public void onButton(int index) {
@@ -486,6 +487,7 @@ public class MainActivity extends Activity {
           clip.offY = layer.offY;
           clip.scale = layer.scale;
           clip.rotation = layer.rotation;
+          clip.alpha = layer.alpha;
           track.addClip(clip);
         } catch (Exception ignored) { }
       }
@@ -567,6 +569,7 @@ public class MainActivity extends Activity {
               imageLayer.setScaleX(k.scale);
               imageLayer.setScaleY(k.scale);
               imageLayer.setRotation(k.rotation);
+              imageLayer.setAlpha(k.alpha);
             } else if (!k.isImage) {
               for (LayerVideoView vv : layerVideos) {
                 if (tagOf(k).equals(vv.getTag())) {
@@ -575,6 +578,7 @@ public class MainActivity extends Activity {
                   vv.setScaleX(k.scale);
                   vv.setScaleY(k.scale);
                   vv.setRotation(k.rotation);
+                  vv.setAlpha(k.alpha);
                   break;
                 }
               }
@@ -593,6 +597,7 @@ public class MainActivity extends Activity {
           textOverlay.setScaleX(k.scale);
           textOverlay.setScaleY(k.scale);
           textOverlay.setRotation(k.rotation);
+          textOverlay.setAlpha(k.alpha);
         }
       }
     }
@@ -1683,6 +1688,7 @@ public class MainActivity extends Activity {
   // Yahan har button ka kaam likhna hai (index 0 se 9)
   // ================= Rotate panel (button 2) =================
   private RotatePanel rotatePanel;
+  private OpacityPanel opacityPanel;
 
   private float selectedRotation() {
     return selOverlay != null ? selOverlay.rotation : mainRot;
@@ -1732,6 +1738,58 @@ public class MainActivity extends Activity {
     rotatePanel = null;
   }
 
+  private void openOpacityPanel() {
+    if (selOverlay == null || findTrackOf(selOverlay) == null) {
+      toast("Pehle timeline me layer select karo");
+      return;
+    }
+    if (opacityPanel != null) return;
+    FrameLayout host = (FrameLayout) findViewById(android.R.id.content);
+    opacityPanel = new OpacityPanel(this, new OpacityPanel.Host() {
+      @Override public float opacity() { return selOverlay == null ? 1f : selOverlay.alpha; }
+      @Override public void apply(float value) {
+        if (selOverlay == null) return;
+        selOverlay.alpha = Math.max(0f, Math.min(1f, value));
+        applyTransforms();
+        if (tv != null) tv.invalidate();
+      }
+      @Override public void close() { closeOpacityPanel(); }
+    });
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+        (int) (0.2235f * W), (int) (0.579f * H));
+    lp.leftMargin = (int) (0.7523f * W);
+    lp.topMargin = (int) (0.0209f * H);
+    host.addView(opacityPanel, lp);
+  }
+
+  private void closeOpacityPanel() {
+    if (opacityPanel == null) return;
+    ((FrameLayout) opacityPanel.getParent()).removeView(opacityPanel);
+    opacityPanel = null;
+  }
+
+  private Bitmap makeOpacityIcon() {
+    int n = 128;
+    Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+    Canvas c = new Canvas(b);
+    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    p.setColor(0xFFFFFFFF); c.drawCircle(64, 64, 59, p);
+    p.setColor(0xFF111111); c.drawCircle(64, 64, 52, p);
+    Path clip = new Path(); clip.addCircle(64, 64, 45, Path.Direction.CW);
+    c.save(); c.clipPath(clip);
+    int cell=18;
+    for(int y=19;y<110;y+=cell) for(int x=19;x<110;x+=cell){
+      p.setColor((((x-19)/cell+(y-19)/cell)&1)==0?0xFFFFFFFF:0xFF888888);
+      c.drawRect(x,y,x+cell,y+cell,p);
+    }
+    c.restore();
+    p.setColor(0xFF000000); c.drawCircle(91, 91, 29, p);
+    p.setColor(0xFFFFFFFF); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); c.drawCircle(91,91,29,p);
+    p.setStyle(Paint.Style.FILL); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(30); p.setTypeface(Typeface.DEFAULT_BOLD);
+    c.drawText("%",91,102,p);
+    return b;
+  }
+
   private void openLayerPopup() {
     new LayerPopup(MainActivity.this, (FrameLayout) findViewById(android.R.id.content), W, H, new LayerPopup.Listener() {
       @Override public void onVideoLayer() { pickLayer("video/*", PICK_LAYER_VIDEO); }
@@ -1747,6 +1805,10 @@ public class MainActivity extends Activity {
     }
     if (index == 1) {          // button 2 = Rotate
       openRotatePanel();
+      return;
+    }
+    if (index == 2) {          // button 3 = Opacity
+      openOpacityPanel();
       return;
     }
     toast("Button " + (index + 1) + " (abhi kaam tay nahi)");
@@ -2926,6 +2988,10 @@ public class MainActivity extends Activity {
 
   @Override
   public void onBackPressed() {
+    if (opacityPanel != null) {
+      closeOpacityPanel();
+      return;
+    }
     if (rotatePanel != null) {
       closeRotatePanel();
       return;
