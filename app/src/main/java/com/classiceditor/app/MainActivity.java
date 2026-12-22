@@ -409,6 +409,24 @@ public class MainActivity extends Activity {
     stripBtn(R.id.btnFreeze, new Runnable() {
       public void run() { freezeFrame(); }
     });
+    trimPlateBackground = findViewById(R.id.trimPlateBackground);
+    trimLeftButton = findViewById(R.id.btnTrimLeft);
+    trimRightButton = findViewById(R.id.btnTrimRight);
+    splitButton = findViewById(R.id.btnSplit);
+    freezeButton = findViewById(R.id.btnFreeze);
+    setTrimPlateVisible(false);
+    trimModeButton = new ImageView(this);
+    trimModeButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    trimModeButton.setPadding(dpx(10), dpx(10), dpx(10), dpx(10));
+    trimModeButton.setImageBitmap(makeScissorIcon(false));
+    place(trimModeButton, 0.0813f, 0.1461f, 0.1375f, 0.2730f);
+    trimModeButton.setVisibility(View.GONE);
+    trimModeButton.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) {
+        if (!hasTimelineSelection()) return;
+        setTrimPlateVisible(!trimPlateOpen);
+      }
+    });
     findViewById(R.id.btnMedia).setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) { pickFile("video/*", PICK_VIDEO); }
@@ -1371,6 +1389,7 @@ public class MainActivity extends Activity {
       if (hitOverlay != null) {
         sel = -1;
         selOverlay = hitOverlay;
+        updateTrimToolState();
         if (previewOverlay != null) previewOverlay.invalidate();
         return;
       }
@@ -1389,6 +1408,7 @@ public class MainActivity extends Activity {
       }
       sel = newSel;
       selOverlay = null;
+      updateTrimToolState();
       if (previewOverlay != null) previewOverlay.invalidate();
     }
 
@@ -1694,6 +1714,9 @@ public class MainActivity extends Activity {
   private OpacityPanel opacityPanel;
   private ButtonStrip leftToolStrip;
   private boolean layerToolsVisible = false;
+  private ImageView trimModeButton;
+  private View trimPlateBackground, trimLeftButton, trimRightButton, splitButton, freezeButton;
+  private boolean trimPlateOpen = false;
 
   private float selectedRotation() {
     return selOverlay != null ? selOverlay.rotation : mainRot;
@@ -1858,6 +1881,51 @@ public class MainActivity extends Activity {
     return 18f * getResources().getDisplayMetrics().density;
   }
 
+  private boolean hasTimelineSelection() {
+    return (sel >= 0 && sel < clips.size())
+        || (selOverlay != null && findTrackOf(selOverlay) != null);
+  }
+
+  private void setTrimPlateVisible(boolean visible) {
+    trimPlateOpen = visible;
+    int state = visible ? View.VISIBLE : View.GONE;
+    if (trimPlateBackground != null) trimPlateBackground.setVisibility(state);
+    if (trimLeftButton != null) trimLeftButton.setVisibility(state);
+    if (trimRightButton != null) trimRightButton.setVisibility(state);
+    if (splitButton != null) splitButton.setVisibility(state);
+    if (freezeButton != null) freezeButton.setVisibility(state);
+  }
+
+  private void updateTrimToolState() {
+    boolean selected = hasTimelineSelection();
+    if (trimModeButton != null) {
+      trimModeButton.setVisibility(selected ? View.VISIBLE : View.GONE);
+      trimModeButton.setImageBitmap(makeScissorIcon(selected));
+    }
+    if (!selected && trimPlateOpen) setTrimPlateVisible(false);
+  }
+
+  private Bitmap makeScissorIcon(boolean active) {
+    int size = 128;
+    Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+    Canvas c = new Canvas(bitmap);
+    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    p.setColor(active ? 0xFFFFFFFF : 0xFF777777);
+    p.setStyle(Paint.Style.STROKE);
+    p.setStrokeWidth(12f);
+    p.setStrokeCap(Paint.Cap.ROUND);
+    p.setStrokeJoin(Paint.Join.ROUND);
+    c.drawCircle(34, 91, 23, p);
+    c.drawCircle(94, 91, 23, p);
+    c.drawLine(47, 76, 22, 13, p);
+    c.drawLine(81, 76, 106, 13, p);
+    c.drawLine(45, 76, 83, 42, p);
+    c.drawLine(83, 76, 45, 42, p);
+    p.setStyle(Paint.Style.FILL);
+    c.drawCircle(64, 59, 8, p);
+    return bitmap;
+  }
+
   private void onStripButton(int index) {
     if (index == 0) {          // button 1 = Layers
       openLayerPopup();
@@ -1994,6 +2062,7 @@ public class MainActivity extends Activity {
 
   private void updateTimeline() {
     updateLayerToolVisibility();
+    updateTrimToolState();
     updateDeleteBtn();
     updatePlayIcon();
     if (videoView == null || clips.isEmpty()) return;
@@ -3054,6 +3123,7 @@ public class MainActivity extends Activity {
 
   @Override
   public void onBackPressed() {
+    if (trimPlateOpen) { setTrimPlateVisible(false); return; }
     if (opacityPanel != null) {
       closeOpacityPanel();
       return;
