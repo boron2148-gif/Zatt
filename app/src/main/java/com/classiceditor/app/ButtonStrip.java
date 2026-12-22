@@ -29,7 +29,7 @@ public class ButtonStrip extends View {
     private float scroll = 0f;
     private float downY, lastY;
     private boolean moved = false;
-    private int pressed = -1;
+    private int pressed = -1;\n    private final boolean[] buttonVisible = new boolean[COUNT];
 
     public ButtonStrip(Context c, Listener l, Bitmap[] icons) {
         super(c);
@@ -58,7 +58,7 @@ public class ButtonStrip extends View {
         sp.setTextSize(Math.min(w * 0.5f, ch * 0.45f));
         for (int i = 0; i < COUNT; i++) {
             float top = i * ch - scroll;
-            if (top + ch < 0 || top > getHeight()) continue;
+            if (top + ch < 0 || top > getHeight() || !buttonVisible[i]) continue;
             if (i == pressed) {
                 sp.setStyle(Paint.Style.FILL);
                 sp.setColor(0x44FFFFFF);
