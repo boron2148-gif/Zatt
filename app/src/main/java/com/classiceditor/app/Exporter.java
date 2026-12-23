@@ -74,6 +74,7 @@ public class Exporter {
     private Transformer transformer;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean running = false;
+    private boolean forceMedia3Once = false;
     private File outFile;
     public String note = "";      // export ke baad dikhane layak baat (jaise awaaz band kyun hui)
 
@@ -98,7 +99,9 @@ public class Exporter {
 
         // FFmpeg handles the multi-track video/image/audio graph. Text/effect
         // projects stay on the existing Media3 path until equivalent filters exist.
-        if (FfmpegRenderer.canRender(p)) {
+        boolean useMedia3 = forceMedia3Once;
+        forceMedia3Once = false;
+        if (!useMedia3 && FfmpegRenderer.canRender(p)) {
             running = true;
             FfmpegRenderer.start(ctx, p, cfg, out, new FfmpegRenderer.Callback() {
                 @Override public void onProgress(int percent) {
@@ -111,7 +114,10 @@ public class Exporter {
                 }
                 @Override public void onError(String message) {
                     running = false;
-                    cb.onError("FFmpeg export failed: " + message);
+                    // Keep export usable on devices where the selected FFmpeg
+                    // encoder/filter is unavailable: retry once with Media3.
+                    forceMedia3Once = true;
+                    start(ctx, p, cfg, out, cb);
                 }
             });
             return;
