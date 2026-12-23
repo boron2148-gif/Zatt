@@ -3472,6 +3472,16 @@ public class MainActivity extends Activity {
     if (micElapsedText != null) micElapsedText.setVisibility(state);
     if (micRecordButton != null) micRecordButton.setVisibility(state);
     if (micStatusText != null) micStatusText.setVisibility(state);
+    if (visible) {
+      if (micPanel != null) micPanel.bringToFront();
+      if (micTimerToggle != null) micTimerToggle.bringToFront();
+      if (micCloseButton != null) micCloseButton.bringToFront();
+      if (micMeter != null) micMeter.bringToFront();
+      if (micCountdownText != null) micCountdownText.bringToFront();
+      if (micElapsedText != null) micElapsedText.bringToFront();
+      if (micRecordButton != null) micRecordButton.bringToFront();
+      if (micStatusText != null) micStatusText.bringToFront();
+    }
   }
 
   private void buildMicRecorderPanel() {
