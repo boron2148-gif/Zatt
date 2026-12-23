@@ -3,6 +3,8 @@ package com.classiceditor.app;
 import android.content.Context;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -32,6 +34,8 @@ final class FfmpegRenderer {
         Input(String path, String options) { this.path = path; this.options = options; }
     }
 
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
     private FfmpegRenderer() { }
 
     static boolean canRender(ProjectData p) {
@@ -52,9 +56,9 @@ final class FfmpegRenderer {
                 File work = new File(context.getCacheDir(), "zatt_ffmpeg_" + System.currentTimeMillis());
                 if (!work.exists()) work.mkdirs();
                 try {
-                    callback.onProgress(2);
+                    MAIN.post(new Runnable() { @Override public void run() { callback.onProgress(2); } });
                     String command = buildCommand(context, project, config, output, work);
-                    callback.onProgress(5);
+                    MAIN.post(new Runnable() { @Override public void run() { callback.onProgress(5); } });
                     Object session = execute(command);
                     Object rc = session.getClass().getMethod("getReturnCode").invoke(session);
                     int value = ((Number) rc.getClass().getMethod("getValue").invoke(rc)).intValue();
@@ -66,13 +70,16 @@ final class FfmpegRenderer {
                         } catch (Exception ignored) { }
                         throw new IllegalStateException("FFmpeg render failed (code " + value + "). " + logs);
                     }
-                    callback.onProgress(100);
-                    callback.onDone(output);
+                    MAIN.post(new Runnable() { @Override public void run() {
+                        callback.onProgress(100);
+                        callback.onDone(output);
+                    }});
                 } catch (Throwable e) {
                     if (output.exists()) output.delete();
                     String message = e.getMessage();
-                    callback.onError(message == null || message.length() == 0
-                            ? "FFmpeg export failed. Please try the Media3 export path." : message);
+                    final String error = message == null || message.length() == 0
+                            ? "FFmpeg export failed. Please try the Media3 export path." : message;
+                    MAIN.post(new Runnable() { @Override public void run() { callback.onError(error); } });
                 } finally {
                     deleteTree(work);
                 }
@@ -119,7 +126,13 @@ final class FfmpegRenderer {
                     .append("scale=").append(w).append(":").append(h)
                     .append(":force_original_aspect_ratio=decrease,")
                     .append("pad=").append(w).append(":").append(h).append(":(ow-iw)/2:(oh-ih)/2,")
-                    .append("setsar=1,fps=").append(fps).append(",format=yuv420p,")
+                    .append("setsar=1");
+            if (Math.abs(p.mainRot) > 0.01f) {
+                filters.append(",rotate=").append(String.format(Locale.US, "%.6f", p.mainRot * Math.PI / 180.0))
+                        .append(":ow=rotw(iw):oh=roth(ih):c=black");
+            }
+            if (p.mainFlipH) filters.append(",hflip");
+            filters.append(",fps=").append(fps).append(",format=yuv420p,")
                     .append("setpts=PTS-STARTPTS").append(v).append(";");
             videoParts.add(v);
 
@@ -241,7 +254,7 @@ final class FfmpegRenderer {
         cmd.append("-filter_complex ").append(quote(graph))
                 .append(" -map ").append(finalVideo)
                 .append(" -map ").append(finalAudio)
-                .append(" -c:v libx264 -preset veryfast -pix_fmt yuv420p")
+                .append(" -c:v h264_mediacodec -pix_fmt yuv420p")
                 .append(" -r ").append(fps)
                 .append(" -b:v ").append(Math.max(1, cfg.bitrateMbps)).append("M")
                 .append(" -c:a aac -b:a 192k -movflags +faststart -shortest -y ")
@@ -342,7 +355,7 @@ final class FfmpegRenderer {
         return b.toString();
     }
     private static String quote(String value) {
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("%", "\\%") + "\"";
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
     private static void deleteTree(File f) {
         if (f == null || !f.exists()) return;
