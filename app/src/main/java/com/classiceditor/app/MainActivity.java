@@ -494,7 +494,7 @@ public class MainActivity extends Activity {
         if (source == null || source.trim().isEmpty()) continue;
         Uri uri = Uri.parse(source);
         srcUris.add(uri);
-        srcDurs.add((int) getMediaDurationMs(uri));
+        srcDurs.add(isImageSource(uri) ? 10000 : (int) getMediaDurationMs(uri));
       }
       if (srcUris.isEmpty()) throw new IllegalStateException("No video source");
       videoUri = srcUris.get(0);
@@ -503,7 +503,7 @@ public class MainActivity extends Activity {
       for (ProjectData.VClip c : saved.clips) {
         if (c.srcIndex < 0 || c.srcIndex >= srcUris.size()) continue;
         if (c.srcEndMs <= c.srcStartMs) continue;
-        clips.add(new int[]{c.srcStartMs, c.srcEndMs, c.srcIndex, c.transition});
+        clips.add(new int[]{c.srcStartMs, c.srcEndMs, c.srcIndex, c.transition, c.isImage ? 1 : 0});
       }
       if (clips.isEmpty()) {
         int d = srcDurs.get(0) > 0 ? srcDurs.get(0) : (int) firstDurationMs;
@@ -1597,6 +1597,19 @@ public class MainActivity extends Activity {
     return c.length > 2 ? c[2] : 0;
   }
 
+  private boolean isImageSource(Uri uri) {
+    if (uri == null) return false;
+    try {
+      String mime = getContentResolver().getType(uri);
+      if (mime != null && mime.startsWith("image/")) return true;
+    } catch (Exception ignored) { }
+    String path = uri.getLastPathSegment();
+    if (path == null) path = uri.toString();
+    path = path.toLowerCase(Locale.US);
+    return path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png")
+        || path.endsWith(".webp") || path.endsWith(".gif") || path.endsWith(".bmp");
+  }
+
   private int transOf(int[] c) {
     return c.length > 3 ? c[3] : 0;
   }
@@ -2166,6 +2179,15 @@ public class MainActivity extends Activity {
         final ArrayList<Bitmap> fl = new ArrayList<Bitmap>();
         final ArrayList<Integer> tl = new ArrayList<Integer>();
         try {
+          if (isImageSource(uri)) {
+            java.io.InputStream imageStream = getContentResolver().openInputStream(uri);
+            Bitmap imageBitmap = android.graphics.BitmapFactory.decodeStream(imageStream);
+            if (imageStream != null) imageStream.close();
+            if (imageBitmap != null) {
+              fl.add(imageBitmap);
+              tl.add(0);
+            }
+          } else {
           MediaMetadataRetriever r = new MediaMetadataRetriever();
           r.setDataSource(MainActivity.this, uri);
           String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
@@ -2180,6 +2202,7 @@ public class MainActivity extends Activity {
             }
           }
           r.release();
+          }
         } catch (Exception e) {
         }
         runOnUiThread(new Runnable() {
@@ -2661,6 +2684,7 @@ public class MainActivity extends Activity {
     for (int[] c : clips) {
       b.append(c[0]).append(',').append(c[1]).append(',').append(srcOf(c)).append(';');
     }
+    for (int[] c : clips) b.append(c.length > 4 ? c[4] : 0).append(',');
     b.append('#').append(srcUris.size());
     return b.toString();
   }
@@ -3157,7 +3181,7 @@ public class MainActivity extends Activity {
     d.mainScale = mainScale;
     d.mainRot = mainRot;
     d.mainFlip = mainFlip;
-    for (int[] c : clips) d.clips.add(new int[]{c[0], c[1], srcOf(c), transOf(c)});
+    for (int[] c : clips) d.clips.add(new int[]{c[0], c[1], srcOf(c), transOf(c), c.length > 4 ? c[4] : 0});
     d.project = project;
     return ProjectSaver.save(this, d);
   }
@@ -3239,8 +3263,8 @@ public class MainActivity extends Activity {
     } catch (Exception ignored) { }
 
     String pickedKind = data.getStringExtra(MediaPickerActivity.EXTRA_KIND);
-    if (requestCode == PICK_VIDEO && "image".equals(pickedKind)) {
-      addPickedImageLayer(data.getData());
+    if ((requestCode == PICK_VIDEO && "image".equals(pickedKind)) || requestCode == PICK_IMAGE) {
+      addImageToV1Sequence(data.getData());
       return;
     }
 
@@ -3345,28 +3369,52 @@ public class MainActivity extends Activity {
     } else if (requestCode == PICK_AUDIO) {
       addMusic(data.getData());
 
-    } else if (requestCode == PICK_IMAGE) {
-      addPickedImageLayer(data.getData());
     }
   }
 
-  private void addPickedImageLayer(Uri u) {
-    if (clips.isEmpty()) {
-      toast("Pehle Media se main video add karo");
+  private void addImageToV1Sequence(Uri uri) {
+    if (clips.isEmpty() || uri == null) {
+      toast("Pehle V1 mein video add karo");
       return;
     }
-    Project.Clip k = new Project.Clip("Image Layer", u.toString(), tlTime, layerLen());
-    k.isImage = true;
-    k.scale = 0.6f;
-    Project.Track ot = project.getTrack(Project.TrackType.OVERLAY);
-    if (ot != null) {
-      ot.addClip(k);
-      sel = -1;
-      selOverlay = k;
-      updateOverlays();
-      if (tv != null) tv.invalidate();
-      toast("Image layer add ho gayi (screen par drag/resize karein)");
+    pauseMain();
+    final int imageDuration = 10000;
+    int sourceIndex = srcUris.size();
+    srcUris.add(uri);
+    srcDurs.add(imageDuration);
+    int insertAt = clips.size();
+    int elapsed = 0;
+    for (int i = 0; i < clips.size(); i++) {
+      int[] current = clips.get(i);
+      int length = Math.max(0, current[1] - current[0]);
+      if (tlTime <= elapsed + length) {
+        if (tlTime > elapsed && tlTime < elapsed + length) {
+          int offset = tlTime - elapsed;
+          int[] left = current.clone();
+          int[] right = current.clone();
+          left[1] = current[0] + offset;
+          right[0] = current[0] + offset;
+          clips.set(i, left);
+          clips.add(i + 1, right);
+          insertAt = i + 1;
+        } else {
+          insertAt = tlTime <= elapsed ? i : i + 1;
+        }
+        break;
+      }
+      elapsed += length;
     }
+    clips.add(insertAt, new int[]{0, imageDuration, sourceIndex, 0, 1});
+    sel = insertAt;
+    cur = insertAt;
+    selOverlay = null;
+    playlistKey = "";
+    loadThumbs(uri, sourceIndex);
+    ensurePlaylist();
+    setTimeline(tlTime);
+    saveProject();
+    if (tv != null) tv.invalidate();
+    toast("10 sec image V1 sequence mein add ho gayi");
   }
 
   private void roundPill(TextView t, int color) {
