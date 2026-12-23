@@ -269,6 +269,10 @@ public class Exporter {
                         .setAlphaScale(0f)
                         .build();
                 final Bitmap emptyFrame = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+                // Keep only a tiny timestamp cache. Transformer may request the same frame
+                // more than once; retaining every decoded frame would quickly exhaust RAM.
+                final ArrayList<Long> cachedFrameTimes = new ArrayList<Long>();
+                final ArrayList<Bitmap> cachedFrames = new ArrayList<Bitmap>();
                 overlays.add(new BitmapOverlay() {
                     @Override
                     public Bitmap getBitmap(long presentationTimeUs) {
@@ -276,6 +280,13 @@ public class Exporter {
                             return emptyFrame;
                         }
                         long sourceTimeUs = sourceStartUs + (presentationTimeUs - layerStartUs);
+                        // Quantize to roughly one 30-fps frame so repeated requests reuse decoding.
+                        long frameKey = sourceTimeUs / 33333L;
+                        synchronized (cachedFrames) {
+                            for (int i = 0; i < cachedFrameTimes.size(); i++) {
+                                if (cachedFrameTimes.get(i) == frameKey) return cachedFrames.get(i);
+                            }
+                        }
                         Bitmap frame = null;
                         try {
                             frame = retriever.getFrameAtTime(sourceTimeUs,
@@ -292,6 +303,15 @@ public class Exporter {
                                 if (rotated != frame) frame.recycle();
                                 frame = rotated;
                             }
+                            synchronized (cachedFrames) {
+                                cachedFrameTimes.add(frameKey);
+                                cachedFrames.add(frame);
+                                while (cachedFrames.size() > 2) {
+                                    Bitmap oldFrame = cachedFrames.remove(0);
+                                    cachedFrameTimes.remove(0);
+                                    if (oldFrame != null && !oldFrame.isRecycled()) oldFrame.recycle();
+                                }
+                            }
                             return frame;
                         } catch (Exception frameError) {
                             if (frame != null && !frame.isRecycled()) frame.recycle();
@@ -303,6 +323,18 @@ public class Exporter {
                     public OverlaySettings getOverlaySettings(long presentationTimeUs) {
                         return (presentationTimeUs >= layerStartUs && presentationTimeUs < layerEndUs)
                                 ? videoOn : videoOff;
+                    }
+
+                    @Override
+                    public void release() {
+                        synchronized (cachedFrames) {
+                            for (Bitmap cached : cachedFrames) {
+                                if (cached != null && !cached.isRecycled()) cached.recycle();
+                            }
+                            cachedFrames.clear();
+                            cachedFrameTimes.clear();
+                        }
+                        if (!emptyFrame.isRecycled()) emptyFrame.recycle();
                     }
                 });
                 videoLayerCount++;
