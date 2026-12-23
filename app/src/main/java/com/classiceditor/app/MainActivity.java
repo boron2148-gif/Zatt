@@ -1778,10 +1778,10 @@ public class MainActivity extends Activity {
       long ms = SystemClock.elapsedRealtime() - micRecordingStartedAt;
       micElapsedText.setText(String.format(Locale.US, "%02d:%02d", ms / 60000, (ms / 1000) % 60));
       if (micTimelineClip != null) {
-        micTimelineClip.durationMs = Math.max(100L, ms);
+        micTimelineClip.durationMs = Math.max(1L, ms);
         if (tv != null) tv.invalidate();
       }
-      micHandler.postDelayed(this, 90L);
+      micHandler.postDelayed(this, 50L);
     }
   };
   private boolean trimSelectionState = false;
@@ -2461,7 +2461,7 @@ public class MainActivity extends Activity {
     try {
       long off = (m == null) ? -1 : tlTime - m.startMs;
       boolean inside = m != null && off >= 0 && off < m.durationMs;
-      if (!playing || !inside) {
+      if (micRecording || !playing || !inside) {
         if (musicPlayer.isPlaying()) musicPlayer.pause();
         return;
       }
@@ -3670,10 +3670,21 @@ public class MainActivity extends Activity {
       micRecording = true;
       micRecordingStartedAt = SystemClock.elapsedRealtime();
       addLiveVoiceLayer(output);
-      // Start the editor preview and keep the source video's audio muted during voice capture.
+      // Lock preview to the playhead and silence every editor playback source while recording.
       if (videoView != null && !clips.isEmpty()) {
         ensurePlaylist();
+        setTimeline(tlTime);
+        long offset = tlTime - clipStartTl(cur);
+        if (videoView.clipIndex() != cur || Math.abs(videoView.clipPos() - offset) > 80L) {
+          videoView.seekClip(cur, offset);
+        }
         videoView.setVolume(0f);
+        if (musicPlayer != null) {
+          try {
+            if (musicPlayer.isPlaying()) musicPlayer.pause();
+            musicPlayer.setVolume(0f, 0f);
+          } catch (Exception ignored) { }
+        }
         videoView.play();
       }
       micElapsedText.setText("00:00");
@@ -3715,10 +3726,23 @@ public class MainActivity extends Activity {
       try { micRecorder.stop(); } catch (Exception ignored) { }
       micRecording = false;
       micHandler.removeCallbacks(micLevelTick);
+      // Stop preview at the captured endpoint; the playhead must not keep moving.
+      pauseMain();
+      wasPlaying = false;
+      for (LayerVideoView layerVideo : layerVideos) {
+        try { if (layerVideo.isPlaying()) layerVideo.pause(); } catch (Exception ignored) { }
+      }
+      if (musicPlayer != null) {
+        try {
+          if (musicPlayer.isPlaying()) musicPlayer.pause();
+          musicPlayer.setVolume(1f, 1f);
+        } catch (Exception ignored) { }
+      }
       if (videoView != null) videoView.setVolume(micPreviousV1Muted ? 0f : 1f);
       releaseMicRecorder(true);
       if (micMeter != null) micMeter.setLevel(0f);
       refreshMicPanel();
+      updateOverlays();
       if (micOutputPath != null) {
         finishLiveVoiceLayer(Uri.fromFile(new java.io.File(micOutputPath)));
         micOutputPath = null;
