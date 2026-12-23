@@ -24,8 +24,12 @@ dependencies {
     // Preview: V1 ki clips gapless chalane ke liye
     implementation 'androidx.media3:media3-exoplayer:1.5.1'
 
-    // Export (render): Transformer = video banane wala, Effect = OpenGL par overlay/filter
+    // Existing Media3 composition/export support
     implementation 'androidx.media3:media3-transformer:1.5.1'
     implementation 'androidx.media3:media3-effect:1.5.1'
     implementation 'androidx.media3:media3-common:1.5.1'
+
+    // FFmpeg full LGPL build: advanced audio/video filters and encoding tools.
+    // Keep the exact version pinned; do not use dynamic versions.
+    implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7'
 }
