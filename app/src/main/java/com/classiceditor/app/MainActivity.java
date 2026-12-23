@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
   private static final float VX0 = 0.0742f;    // timeline left edge
   private static final float TOP = 0.652f;     // ruler top
   private static final float RULER_B = 0.700f; // ruler bottom
-  private static final float V1_T = 0.710f, V1_B = 0.850f;
+  private static final float V1_T = 0.710f, V1_B = 0.825f;
   private static final float A1_T = 0.860f, A1_B = 0.925f;
   private static final float T1_T = 0.935f, T1_B = 0.995f;
 
@@ -418,14 +418,14 @@ public class MainActivity extends Activity {
     trimIdleButton = new ImageView(this);
     trimIdleButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
     trimIdleButton.setImageResource(R.drawable.trim_scissors_off);
-    place(trimIdleButton, 0.0813f, 0.1461f, 0.1375f, 0.2730f);
+    place(trimIdleButton, 0.0900f, 0.1690f, 0.1290f, 0.2500f);
     trimIdleButton.setVisibility(View.VISIBLE);
     trimIdleButton.setClickable(false);
 
     trimModeButton = new ImageView(this);
     trimModeButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
     trimModeButton.setImageResource(R.drawable.trim_scissors_on);
-    place(trimModeButton, 0.0813f, 0.1461f, 0.1375f, 0.2730f);
+    place(trimModeButton, 0.0900f, 0.1690f, 0.1290f, 0.2500f);
     trimModeButton.setVisibility(View.GONE);
     trimModeButton.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) {
@@ -1022,7 +1022,7 @@ public class MainActivity extends Activity {
     }
 
     private RectF spkRect() {
-      float sz = 0.028f * W;
+      float sz = 0.020f * W;
       float l = VX0 * W + 0.006f * W;
       float b = rowBotPx(0) - 0.012f * H;
       return new RectF(l, b - sz, l + sz, b);
@@ -1113,12 +1113,16 @@ public class MainActivity extends Activity {
 
         p.setColor(0xFFFFFFFF);
         p.setTextSize(0.045f * H);
-        c.drawText(videoView.isPlaying() ? "II" : "▶",
-            0.02f * W, toolbarB() - 0.020f * H, p);
+        String playGlyph = videoView.isPlaying() ? "II" : "▶";
+        float playWidth = p.measureText(playGlyph);
+        c.drawText(playGlyph, 0.94f * W - playWidth / 2f,
+            toolbarB() - 0.020f * H, p);
 
         p.setTextSize(0.036f * H);
-        c.drawText(fmt(tlTime) + " / " + fmt(totalMs()),
-            0.10f * W, toolbarB() - 0.022f * H, p);
+        String counter = fmt(tlTime) + " / " + fmt(totalMs());
+        float counterWidth = p.measureText(counter);
+        c.drawText(counter, PH * W - counterWidth / 2f,
+            toolbarB() - 0.022f * H, p);
 
         if (selOverlay != null) {
           p.setColor(0xFFD32F2F);
@@ -1132,7 +1136,10 @@ public class MainActivity extends Activity {
 
         p.setColor(0xFFFFFFFF);
         p.setTextSize(0.045f * H);
-        c.drawText("▼", 0.94f * W, toolbarB() - 0.020f * H, p);
+        String collapseGlyph = "▼";
+        float collapseWidth = p.measureText(collapseGlyph);
+        c.drawText(collapseGlyph, 0.02f * W - collapseWidth / 2f,
+            toolbarB() - 0.020f * H, p);
       }
 
       float rl = expanded ? 0 : vx0;
