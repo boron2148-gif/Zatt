@@ -153,6 +153,7 @@ final class FfmpegRenderer {
                 String a = "[a" + clipNo + "]";
                 filters.append("[").append(silenceIndex).append(":a]")
                         .append("atrim=duration=").append(sec(duration))
+                        .append(",aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo")
                         .append(",asetpts=PTS-STARTPTS").append(a).append(";");
                 audioParts.add(a);
                 silenceInputs.add(silenceIndex);
