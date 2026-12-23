@@ -136,12 +136,12 @@ public class ExportActivity extends Activity {
             exporter.cancel();
             exporting = false;
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            Toast.makeText(this, "Export cancel ho gaya", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Export cancelled.", Toast.LENGTH_SHORT).show();
             view.invalidate();
             return;
         }
         if (data == null || data.clips.isEmpty()) {
-            Toast.makeText(this, "Pehle editor me video chuno", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Choose a video in the editor first.", Toast.LENGTH_SHORT).show();
             return;
         }
         final String name = nextName();
@@ -170,7 +170,7 @@ public class ExportActivity extends Activity {
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 reloadExported();
                 view.invalidate();
-                Toast.makeText(ctx, "Export ho gaya: " + f.getName()
+                Toast.makeText(ctx, "Export complete: " + f.getName()
                         + (exporter.note.length() > 0 ? "\n" + exporter.note : ""), Toast.LENGTH_LONG).show();
                 new Thread(new Runnable() {
                     @Override
@@ -179,7 +179,7 @@ public class ExportActivity extends Activity {
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
-                                Toast.makeText(ctx, ok ? "Gallery me save: Movies/ClassicEditor"
+                                Toast.makeText(ctx, ok ? "Saved to Movies/Zatt"
                                         : "Gallery me copy nahi hui (app ke folder me hai)",
                                         Toast.LENGTH_LONG).show();
                             }
