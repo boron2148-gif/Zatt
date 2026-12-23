@@ -1,6 +1,8 @@
 package com.classiceditor.app;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -14,6 +16,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
+import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -197,6 +200,8 @@ public class MainActivity extends Activity {
       musicPlayer = null;
     }
     handler.removeCallbacks(ticker);
+    micHandler.removeCallbacksAndMessages(null);
+    releaseMicRecorder(false);
     if (videoView != null) videoView.release();
   }
 
@@ -390,7 +395,13 @@ public class MainActivity extends Activity {
         startActivity(i);
       }
     });
-    msg(R.id.btnMic, "Mic");
+    buildMicRecorderPanel();
+    findViewById(R.id.btnMic).setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) {
+        if (micPanel != null) micPanel.setVisibility(View.VISIBLE);
+        refreshMicPanel();
+      }
+    });
     msg(R.id.btnPencil, "Pencil");
 
     findViewById(R.id.btnExpand).setOnClickListener(new View.OnClickListener() {
