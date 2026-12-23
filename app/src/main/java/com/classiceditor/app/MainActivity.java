@@ -99,6 +99,8 @@ public class MainActivity extends Activity {
   private final Map<String, Boolean> layerReadyMap = new HashMap<>();
 
   private ImageView imageLayer;
+  private ImageView v1ImageLayer;
+  private String activeV1ImageUri = null;
   private PreviewTouchOverlay previewOverlay;
   private TextView textOverlay;
 
@@ -273,6 +275,14 @@ public class MainActivity extends Activity {
         tv.invalidate();
       }
     });
+
+    v1ImageLayer = new ImageView(this);
+    v1ImageLayer.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    v1ImageLayer.setVisibility(View.GONE);
+    canvas.addView(v1ImageLayer, new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT,
+        FrameLayout.LayoutParams.MATCH_PARENT,
+        Gravity.CENTER));
 
     imageLayer = new ImageView(this);
     imageLayer.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -1722,6 +1732,27 @@ public class MainActivity extends Activity {
     return String.format(Locale.US, "%d:%02d", s / 60, s % 60);
   }
 
+  private void syncV1ImagePreview() {
+    if (v1ImageLayer == null || videoView == null) return;
+    boolean show = !clips.isEmpty() && cur >= 0 && cur < clips.size()
+        && clips.get(cur).length > 4 && clips.get(cur)[4] == 1;
+    if (show) {
+      int src = srcOf(clips.get(cur));
+      if (src >= 0 && src < srcUris.size()) {
+        String uri = srcUris.get(src).toString();
+        if (!uri.equals(activeV1ImageUri)) {
+          activeV1ImageUri = uri;
+          v1ImageLayer.setImageURI(srcUris.get(src));
+        }
+        v1ImageLayer.setVisibility(View.VISIBLE);
+        videoView.setVisibility(View.INVISIBLE);
+      }
+    } else {
+      v1ImageLayer.setVisibility(View.GONE);
+      videoView.setVisibility(View.VISIBLE);
+    }
+  }
+
   private void setTimeline(int t) {
     if (clips.isEmpty()) return;
     int total = totalMs();
@@ -1741,6 +1772,7 @@ public class MainActivity extends Activity {
     }
     tlTime = t;
     switchingToClip = -1;
+    syncV1ImagePreview();
     updateOverlays();
   }
 
@@ -2166,6 +2198,7 @@ public class MainActivity extends Activity {
     }
 
     syncMusic(videoView.isPlaying());
+    syncV1ImagePreview();
     updateOverlays();
     timeText.setText(fmt(tlTime));
     endText.setText(fmt(totalMs()));
