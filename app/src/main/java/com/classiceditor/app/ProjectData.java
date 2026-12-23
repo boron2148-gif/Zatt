@@ -23,6 +23,7 @@ public class ProjectData {
         public int srcEndMs;
         public int srcIndex;      // sources list me kaun si video
         public int transition;    // is clip ke baad wala transition (0 = koi nahi)
+        public boolean isImage;   // V1 still-image clip
 
         public int lengthMs() {
             return srcEndMs - srcStartMs;
@@ -141,6 +142,7 @@ public class ProjectData {
                     c.srcEndMs = a.optInt(1);
                     c.srcIndex = a.optInt(2, 0);
                     c.transition = a.optInt(3, 0);
+                    c.isImage = a.optInt(4, 0) == 1;
                     p.clips.add(c);
                 }
             }
