@@ -43,7 +43,11 @@ final class FfmpegRenderer {
         // Text/effect layers continue through the existing Media3 renderer until
         // their bitmap/effect equivalents are generated for the FFmpeg graph.
         for (ProjectData.Layer l : p.layers) {
-            if ("TEXT".equals(l.type) || "EFFECT".equals(l.type)) return false;
+            // Video overlays are rendered by Media3's OverlayEffect (OpenGL ES)
+            // instead of FFmpeg's CPU filter graph. This avoids doing the
+            // per-frame overlay blend on the FFmpeg software filter pipeline.
+            if ("TEXT".equals(l.type) || "EFFECT".equals(l.type)
+                    || ("OVERLAY".equals(l.type) && !l.isImage)) return false;
         }
         return true;
     }
