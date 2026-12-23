@@ -107,12 +107,12 @@ public class History {
 
     public void undo() {
         if (!host.hasVideo() && undoStack.isEmpty()) {
-            host.say("Pehle video chuno");
+            host.say("Select a video first.");
             return;
         }
         commit();
         if (undoStack.isEmpty()) {
-            host.say("Undo ke liye kuch nahi hai");
+            host.say("Nothing to undo.");
             return;
         }
         State prev = undoStack.remove(undoStack.size() - 1);
@@ -129,7 +129,7 @@ public class History {
         }
         commit();
         if (redoStack.isEmpty()) {
-            host.say("Redo ke liye kuch nahi hai");
+            host.say("Nothing to redo.");
             return;
         }
         State next = redoStack.remove(redoStack.size() - 1);
