@@ -3864,8 +3864,8 @@ public class MainActivity extends Activity {
       if (micMeter != null) micMeter.setLevel(0f);
       refreshMicPanel();
       if (micOutputPath != null) {
-        File unused = null;
         addMusic(Uri.fromFile(new java.io.File(micOutputPath)));
+        micOutputPath = null;
         toast("Voice recording timeline mein add ho gayi");
       }
     } else {
