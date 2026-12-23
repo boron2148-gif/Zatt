@@ -113,6 +113,8 @@ public class Exporter {
         boolean keepAudio = !p.v1Muted;          // V1 mute ho to video ki apni awaaz nahi jaati
         boolean[] checked = new boolean[p.sources.size()];
         for (ProjectData.VClip c : p.clips) {
+            // Still images have no audio track; do not let them disable V1 audio.
+            if (c.isImage) continue;
             int si = (c.srcIndex < 0 || c.srcIndex >= p.sources.size()) ? 0 : c.srcIndex;
             if (checked[si]) continue;
             checked[si] = true;
@@ -123,7 +125,7 @@ public class Exporter {
 
         List<EditedMediaItem> items = new ArrayList<EditedMediaItem>();
         for (ProjectData.VClip c : p.clips) {
-            if (c.isImage) continue;
+            // Keep every V1 item in order. Media3 renders still images as timed video clips.
             int si = c.srcIndex;
             if (si < 0 || si >= p.sources.size()) si = 0;
             MediaItem.Builder mediaBuilder = new MediaItem.Builder().setUri(Uri.parse(p.sources.get(si)));
