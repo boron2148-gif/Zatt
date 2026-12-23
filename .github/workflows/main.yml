@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - refactor
+      - feature/ffmpeg-rendering
 
 permissions:
   contents: read
@@ -45,7 +46,6 @@ jobs:
             if [ "${PIPESTATUS[0]}" -eq 0 ]; then
               exit 0
             fi
-            # sirf internet/server wali galti par dobara try; code ki galti par turant ruk jao
             if grep -qE "429|Too Many Requests|Could not GET|Could not resolve|Could not find|Could not get resource|Connection reset|timed out" build.log; then
               echo "Network/server problem. 90 second ruk kar dobara try..."
               sleep 90
@@ -61,4 +61,3 @@ jobs:
         with:
           name: Classic-Editor-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
