@@ -3462,6 +3462,7 @@ public class MainActivity extends Activity {
     }).start();
   }
 
+  // Keep the recorder overlay above the editor while leaving the bottom toolbar in its own position.
   private void setMicPanelVisible(boolean visible) {
     int state = visible ? View.VISIBLE : View.GONE;
     if (micPanel != null) micPanel.setVisibility(state);
