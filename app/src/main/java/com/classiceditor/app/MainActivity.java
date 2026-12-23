@@ -3479,8 +3479,17 @@ public class MainActivity extends Activity {
     if (micElapsedText != null) micElapsedText.setVisibility(state);
     if (micRecordButton != null) micRecordButton.setVisibility(state);
     if (micStatusText != null) micStatusText.setVisibility(state);
-    // Popup views live in the editor overlay; the XML control strip is a higher sibling layer.
-    // This keeps Play/Undo/Redo/Export/Delete icons visible and clickable above the popup.
+    // Keep the mic popup above the editor controls, as in the earlier layout.
+    if (visible) {
+      if (micPanel != null) micPanel.bringToFront();
+      if (micTimerToggle != null) micTimerToggle.bringToFront();
+      if (micCloseButton != null) micCloseButton.bringToFront();
+      if (micMeter != null) micMeter.bringToFront();
+      if (micCountdownText != null) micCountdownText.bringToFront();
+      if (micElapsedText != null) micElapsedText.bringToFront();
+      if (micRecordButton != null) micRecordButton.bringToFront();
+      if (micStatusText != null) micStatusText.bringToFront();
+    }
   }
 
   private void buildMicRecorderPanel() {
@@ -3551,7 +3560,7 @@ public class MainActivity extends Activity {
   }
 
   private void placeMic(View v, float l, float t, float r, float b) {
-    FrameLayout host = overlay;
+    FrameLayout host = (FrameLayout) findViewById(android.R.id.content);
     FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
         (int) ((r - l) * W), (int) ((b - t) * H));
     p.leftMargin = (int) (l * W);
