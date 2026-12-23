@@ -101,6 +101,7 @@ public class MainActivity extends Activity {
   private ImageView imageLayer;
   private ImageView v1ImageLayer;
   private String activeV1ImageUri = null;
+  private final java.util.HashMap<String, Bitmap> v1ImageCache = new java.util.HashMap<String, Bitmap>();
   private PreviewTouchOverlay previewOverlay;
   private TextView textOverlay;
 
@@ -1742,7 +1743,47 @@ public class MainActivity extends Activity {
         String uri = srcUris.get(src).toString();
         if (!uri.equals(activeV1ImageUri)) {
           activeV1ImageUri = uri;
-          v1ImageLayer.setImageURI(srcUris.get(src));
+          Bitmap cached = v1ImageCache.get(uri);
+          if (cached != null) {
+            v1ImageLayer.setImageBitmap(cached);
+          } else {
+            final Uri imageUri = srcUris.get(src);
+            final String imageKey = uri;
+            v1ImageLayer.setImageDrawable(null);
+            new Thread(new Runnable() {
+              @Override public void run() {
+                Bitmap decoded = null;
+                try {
+                  android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+                  bounds.inJustDecodeBounds = true;
+                  java.io.InputStream first = getContentResolver().openInputStream(imageUri);
+                  android.graphics.BitmapFactory.decodeStream(first, null, bounds);
+                  if (first != null) first.close();
+                  int targetW = Math.max(1, canvas.getWidth());
+                  int targetH = Math.max(1, canvas.getHeight());
+                  int sample = 1;
+                  while (bounds.outWidth / (sample * 2) >= targetW
+                      && bounds.outHeight / (sample * 2) >= targetH) sample *= 2;
+                  android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+                  opts.inSampleSize = sample;
+                  java.io.InputStream second = getContentResolver().openInputStream(imageUri);
+                  decoded = android.graphics.BitmapFactory.decodeStream(second, null, opts);
+                  if (second != null) second.close();
+                } catch (Exception ignored) { }
+                final Bitmap result = decoded;
+                runOnUiThread(new Runnable() {
+                  @Override public void run() {
+                    if (result != null) {
+                      v1ImageCache.put(imageKey, result);
+                      if (imageKey.equals(activeV1ImageUri) && v1ImageLayer != null) {
+                        v1ImageLayer.setImageBitmap(result);
+                      }
+                    }
+                  }
+                });
+              }
+            }).start();
+          }
         }
         v1ImageLayer.setVisibility(View.VISIBLE);
         videoView.setVisibility(View.INVISIBLE);
@@ -3296,9 +3337,8 @@ public class MainActivity extends Activity {
     } catch (Exception ignored) { }
 
     String pickedKind = data.getStringExtra(MediaPickerActivity.EXTRA_KIND);
-    boolean pickedImage = requestCode == PICK_IMAGE
-        || ((requestCode == PICK_VIDEO || requestCode == PICK_APPEND_VIDEO)
-            && ("image".equals(pickedKind) || isImageSource(data.getData())));
+    boolean pickedImage = (requestCode == PICK_VIDEO || requestCode == PICK_APPEND_VIDEO)
+        && ("image".equals(pickedKind) || isImageSource(data.getData()));
     if (pickedImage) {
       addImageToV1Sequence(data.getData());
       return;
@@ -3364,11 +3404,15 @@ public class MainActivity extends Activity {
       srcUris.add(nu);
       srcDurs.add(ndur);
       int nIdx = srcUris.size() - 1;
-      clips.add(new int[]{0, ndur, nIdx, 0});
+      int afterVideo = sel >= 0 && sel < clips.size() ? sel : Math.max(0, Math.min(cur, clips.size() - 1));
+      int insertVideoAt = afterVideo + 1;
+      clips.add(insertVideoAt, new int[]{0, ndur, nIdx, 0});
       loadThumbs(nu, nIdx);
-      sel = clips.size() - 1;
+      sel = insertVideoAt;
+      cur = insertVideoAt;
       selOverlay = null;
-      setTimeline(clipStartTl(clips.size() - 1));
+      playlistKey = "";
+      setTimeline(clipStartTl(insertVideoAt));
       if (tv != null) tv.invalidate();
       toast("Video jud gayi");
 
@@ -3409,48 +3453,39 @@ public class MainActivity extends Activity {
   }
 
   private void addImageToV1Sequence(Uri uri) {
-    if (clips.isEmpty() || uri == null) {
-      toast("Pehle V1 mein video add karo");
-      return;
-    }
+    if (uri == null) return;
     pauseMain();
     final int imageDuration = 10000;
     int sourceIndex = srcUris.size();
     srcUris.add(uri);
     srcDurs.add(imageDuration);
-    int insertAt = clips.size();
-    int elapsed = 0;
-    for (int i = 0; i < clips.size(); i++) {
-      int[] current = clips.get(i);
-      int length = Math.max(0, current[1] - current[0]);
-      if (tlTime <= elapsed + length) {
-        if (tlTime > elapsed && tlTime < elapsed + length) {
-          int offset = tlTime - elapsed;
-          int[] left = current.clone();
-          int[] right = current.clone();
-          left[1] = current[0] + offset;
-          right[0] = current[0] + offset;
-          clips.set(i, left);
-          clips.add(i + 1, right);
-          insertAt = i + 1;
-        } else {
-          insertAt = tlTime <= elapsed ? i : i + 1;
-        }
-        break;
-      }
-      elapsed += length;
+
+    int insertAt;
+    if (clips.isEmpty()) {
+      insertAt = 0;
+      clips.add(new int[]{0, imageDuration, sourceIndex, 0, 1});
+      durationMs = imageDuration;
+      cur = 0;
+      sel = 0;
+      tlTime = 0;
+    } else {
+      int after = sel >= 0 && sel < clips.size() ? sel : Math.max(0, Math.min(cur, clips.size() - 1));
+      insertAt = after + 1;
+      clips.add(insertAt, new int[]{0, imageDuration, sourceIndex, 0, 1});
+      sel = insertAt;
+      cur = insertAt;
+      tlTime = clipStartTl(insertAt);
     }
-    clips.add(insertAt, new int[]{0, imageDuration, sourceIndex, 0, 1});
-    sel = insertAt;
-    cur = insertAt;
+
     selOverlay = null;
     playlistKey = "";
-    loadThumbs(uri, sourceIndex);
+    activeV1ImageUri = null;
     ensurePlaylist();
     setTimeline(tlTime);
+    loadThumbs(uri, sourceIndex);
     saveProject();
     if (tv != null) tv.invalidate();
-    toast("10 sec image V1 sequence mein add ho gayi");
+    toast("10 sec image next V1 clip mein add ho gayi");
   }
 
   private void roundPill(TextView t, int color) {
