@@ -3863,7 +3863,7 @@ public class MainActivity extends Activity {
       toast("Recording started.");
     } catch (Exception e) {
       releaseMicRecorder(false);
-      toast("Recording started. nahi hui: mic check karo");
+      toast("Recording could not start. Check the microphone.");
     }
   }
 
