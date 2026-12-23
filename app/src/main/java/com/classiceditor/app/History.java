@@ -124,7 +124,7 @@ public class History {
 
     public void redo() {
         if (!host.hasVideo() && redoStack.isEmpty()) {
-            host.say("Pehle video chuno");
+            host.say("Select a video first.");
             return;
         }
         commit();
