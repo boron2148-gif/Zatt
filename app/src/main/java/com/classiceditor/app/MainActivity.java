@@ -1746,6 +1746,7 @@ public class MainActivity extends Activity {
   private TextView micCountdownText, micElapsedText, micStatusText;
   private AudioLevelMeter micMeter;
   private MediaRecorder micRecorder;
+  private Project.Clip micTimelineClip;
   private boolean micTimerEnabled = true, micRecording = false, micCountdownRunning = false;
   private int micCountdownValue = 3;
   private long micRecordingStartedAt = 0L;
@@ -1771,6 +1772,10 @@ public class MainActivity extends Activity {
       try { micMeter.setLevel(Math.min(1f, micRecorder.getMaxAmplitude() / 18000f)); } catch (Exception ignored) { }
       long ms = SystemClock.elapsedRealtime() - micRecordingStartedAt;
       micElapsedText.setText(String.format(Locale.US, "%02d:%02d", ms / 60000, (ms / 1000) % 60));
+      if (micTimelineClip != null) {
+        micTimelineClip.durationMs = Math.max(100L, ms);
+        if (tv != null) tv.invalidate();
+      }
       micHandler.postDelayed(this, 90L);
     }
   };
@@ -3474,6 +3479,7 @@ public class MainActivity extends Activity {
     if (micRecordButton != null) micRecordButton.setVisibility(state);
     if (micStatusText != null) micStatusText.setVisibility(state);
     if (visible) {
+      // Mic UI is attached to the activity root, above the editor's XML buttons.
       if (micPanel != null) micPanel.bringToFront();
       if (micTimerToggle != null) micTimerToggle.bringToFront();
       if (micCloseButton != null) micCloseButton.bringToFront();
@@ -3492,14 +3498,14 @@ public class MainActivity extends Activity {
     panelBg.setCornerRadius(0.035f * H);
     micPanel = new View(this);
     micPanel.setBackground(panelBg);
-    place(micPanel, 0.695f, 0.010f, 0.995f, 0.600f);
+    placeMic(micPanel, 0.695f, 0.010f, 0.995f, 0.600f);
     micPanel.setVisibility(View.GONE);
 
     micTimerToggle = new ImageView(this);
     micTimerToggle.setScaleType(ImageView.ScaleType.FIT_CENTER);
     micTimerToggle.setImageResource(micTimerEnabled ? R.drawable.mic_timer_on : R.drawable.mic_timer_off);
     micTimerToggle.setBackgroundColor(0x00000000);
-    place(micTimerToggle, 0.710f, 0.028f, 0.751f, 0.118f);
+    placeMic(micTimerToggle, 0.710f, 0.028f, 0.751f, 0.118f);
     micTimerToggle.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) {
         micTimerEnabled = !micTimerEnabled;
@@ -3514,31 +3520,31 @@ public class MainActivity extends Activity {
     ((TextView) micCloseButton).setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.075f * H);
     ((TextView) micCloseButton).setGravity(Gravity.CENTER);
     ((TextView) micCloseButton).setBackground(circleBg(0xFF303030));
-    place(micCloseButton, 0.939f, 0.028f, 0.979f, 0.112f);
+    placeMic(micCloseButton, 0.939f, 0.028f, 0.979f, 0.112f);
     micCloseButton.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) { setMicPanelVisible(false); }
     });
 
     micMeter = new AudioLevelMeter(this);
-    place(micMeter, 0.724f, 0.155f, 0.795f, 0.492f);
+    placeMic(micMeter, 0.724f, 0.155f, 0.795f, 0.492f);
 
     micCountdownText = new TextView(this);
     micCountdownText.setText("3");
     micCountdownText.setTextColor(0xFFFFFFFF);
     micCountdownText.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.115f * H);
     micCountdownText.setGravity(Gravity.CENTER);
-    place(micCountdownText, 0.845f, 0.185f, 0.935f, 0.325f);
+    placeMic(micCountdownText, 0.845f, 0.185f, 0.935f, 0.325f);
 
     micElapsedText = new TextView(this);
     micElapsedText.setText("00:00");
     micElapsedText.setTextColor(0xFFFFFFFF);
     micElapsedText.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.035f * H);
     micElapsedText.setGravity(Gravity.CENTER);
-    place(micElapsedText, 0.795f, 0.445f, 0.862f, 0.515f);
+    placeMic(micElapsedText, 0.795f, 0.445f, 0.862f, 0.515f);
 
     micRecordButton = new View(this);
     micRecordButton.setBackground(recordButtonBg(false));
-    place(micRecordButton, 0.875f, 0.380f, 0.944f, 0.525f);
+    placeMic(micRecordButton, 0.875f, 0.380f, 0.944f, 0.525f);
     micRecordButton.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) { onMicRecordPressed(); }
     });
@@ -3547,9 +3553,18 @@ public class MainActivity extends Activity {
     micStatusText.setTextColor(0xFFBDBDBD);
     micStatusText.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.020f * H);
     micStatusText.setGravity(Gravity.CENTER);
-    place(micStatusText, 0.795f, 0.525f, 0.944f, 0.580f);
+    placeMic(micStatusText, 0.795f, 0.525f, 0.944f, 0.580f);
     refreshMicPanel();
     setMicPanelVisible(false);
+  }
+
+  private void placeMic(View v, float l, float t, float r, float b) {
+    FrameLayout host = (FrameLayout) findViewById(android.R.id.content);
+    FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
+        (int) ((r - l) * W), (int) ((b - t) * H));
+    p.leftMargin = (int) (l * W);
+    p.topMargin = (int) (t * H);
+    host.addView(v, p);
   }
 
   private android.graphics.drawable.GradientDrawable circleBg(int color) {
@@ -3629,6 +3644,7 @@ public class MainActivity extends Activity {
       micOutputPath = output.getAbsolutePath();
       micRecording = true;
       micRecordingStartedAt = SystemClock.elapsedRealtime();
+      addLiveVoiceLayer(output);
       micElapsedText.setText("00:00");
       micCountdownText.setText("REC");
       micMeter.setLevel(0.08f);
@@ -3641,20 +3657,23 @@ public class MainActivity extends Activity {
     }
   }
 
-  private void addVoiceRecordingToTimeline(Uri uri) {
-    long duration = getMediaDurationMs(uri);
-    if (duration <= 0) {
-      toast("Voice recording save nahi hui");
-      return;
-    }
+  private void addLiveVoiceLayer(java.io.File output) {
     Project.Track audioTrack = project.getTrack(Project.TrackType.AUDIO);
-    if (audioTrack == null) {
-      toast("Audio track nahi mila");
-      return;
+    if (audioTrack == null) return;
+    micTimelineClip = new Project.Clip("Voice", Uri.fromFile(output).toString(), tlTime, 100L);
+    micTimelineClip.sourceDurMs = 0L;
+    audioTrack.addClip(micTimelineClip);
+    if (tv != null) tv.invalidate();
+  }
+
+  private void finishLiveVoiceLayer(Uri uri) {
+    long duration = getMediaDurationMs(uri);
+    if (micTimelineClip != null) {
+      if (duration > 0) micTimelineClip.durationMs = duration;
+      micTimelineClip.sourceDurMs = Math.max(0L, micTimelineClip.durationMs);
+      micTimelineClip.uri = uri.toString();
+      micTimelineClip = null;
     }
-    Project.Clip voice = new Project.Clip("Voice", uri.toString(), 0, duration);
-    voice.sourceDurMs = duration;
-    audioTrack.addClip(voice);
     if (tv != null) tv.invalidate();
     saveProject();
     toast("Voice layer timeline mein add ho gayi");
@@ -3669,7 +3688,7 @@ public class MainActivity extends Activity {
       if (micMeter != null) micMeter.setLevel(0f);
       refreshMicPanel();
       if (micOutputPath != null) {
-        addVoiceRecordingToTimeline(Uri.fromFile(new java.io.File(micOutputPath)));
+        finishLiveVoiceLayer(Uri.fromFile(new java.io.File(micOutputPath)));
         micOutputPath = null;
       }
     } else {
