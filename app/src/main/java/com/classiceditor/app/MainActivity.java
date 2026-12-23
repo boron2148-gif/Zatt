@@ -3499,6 +3499,14 @@ public class MainActivity extends Activity {
     panelBg.setCornerRadius(0.035f * H);
     micPanel = new View(this);
     micPanel.setBackground(panelBg);
+    // Consume touches inside the popup so covered editor buttons cannot receive clicks.
+    micPanel.setClickable(true);
+    micPanel.setFocusable(true);
+    micPanel.setOnTouchListener(new View.OnTouchListener() {
+      @Override public boolean onTouch(View v, android.view.MotionEvent event) {
+        return true;
+      }
+    });
     placeMic(micPanel, 0.695f, 0.010f, 0.995f, 0.600f);
     micPanel.setVisibility(View.GONE);
 
