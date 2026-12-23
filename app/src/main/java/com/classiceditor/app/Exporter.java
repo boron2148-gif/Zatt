@@ -123,16 +123,20 @@ public class Exporter {
 
         List<EditedMediaItem> items = new ArrayList<EditedMediaItem>();
         for (ProjectData.VClip c : p.clips) {
+            if (c.isImage) continue;
             int si = c.srcIndex;
             if (si < 0 || si >= p.sources.size()) si = 0;
-            MediaItem.ClippingConfiguration cc = new MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(c.srcStartMs)
-                    .setEndPositionMs(c.srcEndMs)
-                    .build();
-            MediaItem mi = new MediaItem.Builder()
-                    .setUri(Uri.parse(p.sources.get(si)))
-                    .setClippingConfiguration(cc)
-                    .build();
+            MediaItem.Builder mediaBuilder = new MediaItem.Builder().setUri(Uri.parse(p.sources.get(si)));
+            if (c.isImage) {
+                mediaBuilder.setImageDurationMs(Math.max(1, c.lengthMs()));
+            } else {
+                MediaItem.ClippingConfiguration cc = new MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(c.srcStartMs)
+                        .setEndPositionMs(c.srcEndMs)
+                        .build();
+                mediaBuilder.setClippingConfiguration(cc);
+            }
+            MediaItem mi = mediaBuilder.build();
             List<AudioProcessor> noAudio = new ArrayList<AudioProcessor>();
             List<Effect> video = new ArrayList<Effect>();
             if (p.mainRot != 0f || p.mainFlipH) {                 // rotate / flip (Media3 ghadi ki ulti disha me ginta hai)
@@ -142,10 +146,11 @@ public class Exporter {
                         .build());
             }
             video.add(Presentation.createForWidthAndHeight(outW, outH, Presentation.LAYOUT_SCALE_TO_FIT));
-            items.add(new EditedMediaItem.Builder(mi)
-                    .setRemoveAudio(!keepAudio)
-                    .setEffects(new Effects(noAudio, video))
-                    .build());
+            EditedMediaItem.Builder editedBuilder = new EditedMediaItem.Builder(mi)
+                    .setRemoveAudio(c.isImage || !keepAudio)
+                    .setEffects(new Effects(noAudio, video));
+            if (c.isImage) editedBuilder.setFrameRate(30);
+            items.add(editedBuilder.build());
         }
 
         EditedMediaItemSequence sequence = new EditedMediaItemSequence(items);
