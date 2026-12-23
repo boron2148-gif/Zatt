@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
   private void toggleV1Mute() {
     v1Muted = !v1Muted;
     if (videoView != null) videoView.setVolume(v1Muted ? 0f : 1f);
-    toast(v1Muted ? "V1 ki awaaz band" : "V1 ki awaaz chalu");
+    toast(v1Muted ? "V1 audio muted" : "V1 audio unmuted");
     if (tv != null) tv.invalidate();
   }
   private boolean wasPlaying = false;
@@ -359,9 +359,9 @@ public class MainActivity extends Activity {
       @Override
       public void onClick(View v) {
         if (clips.isEmpty()) {
-          toast("Pehle Media se video chuno");
+          toast("Select a video from Media first.");
         } else if (selOverlay == null && sel < 0) {
-          toast("Pehle clip ya layer select karo");
+          toast("Select a clip or layer first.");
         } else {
           deleteClip();
         }
@@ -396,7 +396,7 @@ public class MainActivity extends Activity {
       @Override
       public void onClick(View v) {
         if (clips.isEmpty()) {
-          toast("Pehle Media se video chuno");
+          toast("Select a video from Media first.");
           return;
         }
         saveProject();
@@ -410,7 +410,7 @@ public class MainActivity extends Activity {
     findViewById(R.id.btnMic).setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) {
         if (clips == null || clips.isEmpty()) {
-          toast("Pehle V1 mein video add karo");
+          toast("Add a video to V1 first.");
           return;
         }
         setMicPanelVisible(true);
@@ -579,9 +579,9 @@ public class MainActivity extends Activity {
       updateOverlays();
       updateDeleteBtn();
       if (tv != null) tv.invalidate();
-      toast("Saved project open ho gaya");
+      toast("Saved project opened.");
     } catch (Exception e) {
-      toast("Project load nahi hua. Video permission check karein.");
+      toast("Could not load project. Check video permissions.");
     }
   }
 
@@ -791,7 +791,7 @@ public class MainActivity extends Activity {
 
           if (Math.hypot(x - l, y - t) < 38f) {
             saveTransformForTarget(target, 0f, 0f, 1f);
-            toast("Position & size reset");
+            toast("Position and size reset.");
             touchMode = 0;
             return true;
           }
@@ -935,7 +935,7 @@ public class MainActivity extends Activity {
         if (mode == 6) {
           holdArmed = true;
           performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-          toast("Ab layer ko hila sakte ho");
+          toast("You can now move the layer.");
           invalidate();
         }
       }
@@ -1902,7 +1902,7 @@ public class MainActivity extends Activity {
 
   private void openRotatePanel() {
     if (clips.isEmpty()) {
-      toast("Pehle Media se video chuno");
+      toast("Select a video from Media first.");
       return;
     }
     if (selOverlay != null && findTrackOf(selOverlay) == null) selOverlay = null;
@@ -1929,7 +1929,7 @@ public class MainActivity extends Activity {
 
   private void openOpacityPanel() {
     if (selOverlay == null || findTrackOf(selOverlay) == null) {
-      toast("Pehle timeline me layer select karo");
+      toast("Select a layer on the timeline first.");
       return;
     }
     if (opacityPanel != null) return;
@@ -2010,10 +2010,10 @@ public class MainActivity extends Activity {
   }
 
   private void duplicateSelectedLayer() {
-    if (selOverlay == null) { toast("Pehle layer select karo"); return; }
+    if (selOverlay == null) { toast("Select a layer first."); return; }
     Project.TrackType type = findTrackOf(selOverlay);
     Project.Track track = type == null ? null : project.getTrack(type);
-    if (track == null) { toast("Selected layer nahi mili"); return; }
+    if (track == null) { toast("Selected layer was not found."); return; }
     Project.Clip source = selOverlay;
     Project.Clip copy = new Project.Clip(
         (source.name == null ? "Layer" : source.name) + " Copy",
@@ -2035,7 +2035,7 @@ public class MainActivity extends Activity {
     updateOverlays();
     updateLayerToolVisibility();
     if (tv != null) tv.invalidate();
-    toast("Layer duplicate ho gayi");
+    toast("Layer duplicated.");
   }
 
   private float dpToolOffset() {
@@ -2079,7 +2079,7 @@ public class MainActivity extends Activity {
       return;
     }
     if (index == 2) {          // button 3 = Opacity
-      if (selOverlay == null) { toast("Pehle layer select karo"); return; }
+      if (selOverlay == null) { toast("Select a layer first."); return; }
       openOpacityPanel();
       return;
     }
@@ -2087,7 +2087,7 @@ public class MainActivity extends Activity {
       duplicateSelectedLayer();
       return;
     }
-    toast("Button " + (index + 1) + " (abhi kaam tay nahi)");
+    toast("Button " + (index + 1) + " (not assigned yet)");
   }
 
   private void relocateCur() {
@@ -2117,7 +2117,7 @@ public class MainActivity extends Activity {
     } else {
       int v = c[1] + dMs;
       int sdur = srcDurOf(srcOf(c));
-      if (sdur > 0 && v > sdur) v = sdur;
+      if (!(c.length > 4 && c[4] == 1) && sdur > 0 && v > sdur) v = sdur;
       if (v < c[0] + 300) v = c[0] + 300;
       c[1] = v;
       tlTime = Math.min(totalMs(), tlTime);
@@ -2191,7 +2191,7 @@ public class MainActivity extends Activity {
     }
     selOverlay = null;
     updateOverlays();
-    toast("Layer delete ho gaya");
+    toast("Layer deleted.");
   }
 
   private void updatePlayIcon() {
@@ -2377,7 +2377,7 @@ public class MainActivity extends Activity {
     k.lane = nl;
     rowsStamp = 0L;
     if (tv != null) tv.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-    toast("Layer neeche ki row me aa gayi");
+    toast("Layer moved to the row below.");
     updateOverlays();
     if (tv != null) tv.invalidate();
   }
@@ -2522,7 +2522,7 @@ public class MainActivity extends Activity {
   private void addMusic(Uri uri) {
     long dur = getMediaDurationMs(uri);
     if (dur <= 0) {
-      toast("Music read nahi hua");
+      toast("Could not read the audio file.");
       return;
     }
     audioUri = uri;
@@ -2554,7 +2554,7 @@ public class MainActivity extends Activity {
         musicPlayer = null;
       }
     }
-    toast("Music add ho gaya");
+    toast("Music added.");
     if (tv != null) tv.invalidate();
   }
 
@@ -2808,7 +2808,7 @@ public class MainActivity extends Activity {
 
   private void showTextDialog() {
     if (clips.isEmpty()) {
-      toast("Pehle Media se main video add karo");
+      toast("Add a main video from Media first.");
       return;
     }
     final EditText et = new EditText(this);
@@ -2827,7 +2827,7 @@ public class MainActivity extends Activity {
             sel = -1;
             selOverlay = k;
             updateOverlays();
-            toast("Text add ho gaya (screen par drag/resize karein)");
+            toast("Text added. Drag or resize it on the preview.");
             tv.invalidate();
           }
         })
@@ -2837,7 +2837,7 @@ public class MainActivity extends Activity {
 
   private void showEffectDialog() {
     if (clips.isEmpty()) {
-      toast("Pehle Media se main video add karo");
+      toast("Add a main video from Media first.");
       return;
     }
     final String[] items = {"Blur", "Black & White", "Vignette", "Glitch"};
@@ -2851,7 +2851,7 @@ public class MainActivity extends Activity {
             project.getTrack(Project.TrackType.EFFECT).addClip(k);
             sel = -1;
             selOverlay = k;
-            toast("Effect add ho gaya (expand karke dekho)");
+            toast("Effect added. Expand the timeline to view it.");
             tv.invalidate();
           }
         })
@@ -2954,8 +2954,8 @@ public class MainActivity extends Activity {
             int[] c = clips.get(idx);
             if (c.length > 3) c[3] = which;
             if (tv != null) tv.invalidate();
-            toast(which == 0 ? "Transition hata di"
-                : names[which] + " set (effect abhi preview/export me nahi judi)");
+            toast(which == 0 ? "Transition removed."
+                : names[which] + " set (preview and export support is not available yet)");
           }
         })
         .show();
@@ -2986,7 +2986,7 @@ public class MainActivity extends Activity {
   private void layerTrimLeft() {
     Project.Clip k = selOverlay;
     if (!layerInside(k)) {
-      toast("Lal line ko layer ke andar rakho");
+      toast("Move the playhead inside the layer.");
       return;
     }
     long cut = tlTime - k.startMs;
@@ -2994,24 +2994,24 @@ public class MainActivity extends Activity {
     k.durationMs -= cut;
     k.trimInMs += cut;
     layerEdited(k);
-    toast("Layer start set");
+    toast("Layer start set.");
   }
 
   private void layerTrimRight() {
     Project.Clip k = selOverlay;
     if (!layerInside(k)) {
-      toast("Lal line ko layer ke andar rakho");
+      toast("Move the playhead inside the layer.");
       return;
     }
     k.durationMs = tlTime - k.startMs;
     layerEdited(k);
-    toast("Layer end set");
+    toast("Layer end set.");
   }
 
   private void layerSplit() {
     Project.Clip k = selOverlay;
     if (!layerInside(k)) {
-      toast("Lal line ko layer ke andar rakho");
+      toast("Move the playhead inside the layer.");
       return;
     }
     Project.Track tr = trackOf(k);
@@ -3032,7 +3032,7 @@ public class MainActivity extends Activity {
     tr.addClip(n);
     selOverlay = n;
     layerEdited(n);
-    toast("Layer split ho gayi");
+    toast("Layer split.");
   }
 
   private void trimStart() {
@@ -3046,9 +3046,9 @@ public class MainActivity extends Activity {
       selOverlay = null;
       setTimeline(clipStartTl(cur));
       forceSeekMainVideo(c[0]);
-      toast("Start set");
+      toast("Start set.");
     } else {
-      toast("Lal line ko clip ke andar rakho");
+      toast("Move the playhead inside the clip.");
     }
   }
 
@@ -3064,9 +3064,9 @@ public class MainActivity extends Activity {
       int back = Math.min(500, (c[1] - c[0]) / 2);
       setTimeline(clipStartTl(cur) + (c[1] - c[0]) - back);
       forceSeekMainVideo(srcPosAtPlayhead());
-      toast("End set");
+      toast("End set.");
     } else {
-      toast("Lal line ko clip ke andar rakho");
+      toast("Move the playhead inside the clip.");
     }
   }
 
@@ -3084,9 +3084,9 @@ public class MainActivity extends Activity {
       selOverlay = null;
       switchingToClip = -1;
       forceSeekMainVideo(clips.get(cur)[0]);
-      toast("Clip split ho gayi");
+      toast("Clip split.");
     } else {
-      toast("Lal line ko clip ke beech me rakho");
+      toast("Move the playhead between the clip edges.");
     }
   }
 
@@ -3110,7 +3110,7 @@ public class MainActivity extends Activity {
       commitHistory();
       updateOverlays();
       if (tv != null) tv.invalidate();
-      toast("V1 delete ho gayi. Media se nayi video chuno");
+      toast("V1 deleted. Choose a new video from Media.");
       return;
     }
     int idx = (sel >= 0 && sel < clips.size()) ? sel : cur;
@@ -3120,7 +3120,7 @@ public class MainActivity extends Activity {
     switchingToClip = -1;
     setTimeline(startTl);
     forceSeekMainVideo(srcPosAtPlayhead());
-    toast("Clip delete ho gayi");
+    toast("Clip deleted.");
   }
 
   private void applyCanvas() {
@@ -3229,10 +3229,10 @@ public class MainActivity extends Activity {
       public void onClick(View v) {
         if (saveProject()) {
           d.dismiss();
-          toast("Project save ho gaya");
+          toast("Project saved.");
           openHome();
         } else {
-          toast("Save nahi ho paya");
+          toast("Could not save the project.");
         }
       }
     });
@@ -3292,7 +3292,7 @@ public class MainActivity extends Activity {
 
   private void pickLayer(String type, int code) {
     if (clips.isEmpty()) {
-      toast("Pehle Media se main video add karo");
+      toast("Add a main video from Media first.");
       return;
     }
     pickFile(type, code);
@@ -3315,7 +3315,7 @@ public class MainActivity extends Activity {
 
   private void togglePlay() {
     if (clips.isEmpty()) {
-      toast("Pehle Media se video chuno");
+      toast("Select a video from Media first.");
       return;
     }
     if (videoView.isPlaying()) {
@@ -3393,17 +3393,17 @@ public class MainActivity extends Activity {
       playlistKey = "";
       videoView.loadSingle(data.getData());
       loadThumbs(data.getData(), 0);
-      toast("Video add ho gaya");
+      toast("Video added.");
 
     } else if (requestCode == PICK_APPEND_VIDEO) {
       if (clips.isEmpty()) {
-        toast("Pehle Media se video chuno");
+        toast("Select a video from Media first.");
         return;
       }
       Uri nu = data.getData();
       int ndur = (int) getMediaDurationMs(nu);
       if (ndur <= 0) {
-        toast("Ye video padh nahi payi");
+        toast("Could not read this video.");
         return;
       }
       pauseMain();
@@ -3420,7 +3420,7 @@ public class MainActivity extends Activity {
       playlistKey = "";
       setTimeline(clipStartTl(insertVideoAt));
       if (tv != null) tv.invalidate();
-      toast("Video jud gayi");
+      toast("Video added to V1.");
 
     } else if (requestCode == PICK_LAYER_VIDEO) {
       Uri u = data.getData();
@@ -3447,15 +3447,58 @@ public class MainActivity extends Activity {
         selOverlay = k;
         updateOverlays();
         if (tv != null) tv.invalidate();
-        toast("Video layer add ho gayi (screen par drag/resize karein)");
+        toast("Video layer added. Drag or resize it on the preview.");
       } else {
-        toast("Overlay track nahi mila!");
+        toast("Overlay track not found.");
       }
+
+    } else if (requestCode == PICK_IMAGE) {
+      addImageLayer(data.getData());
 
     } else if (requestCode == PICK_AUDIO) {
       addMusic(data.getData());
 
     }
+  }
+
+  private void addImageLayer(Uri uri) {
+    if (uri == null || clips.isEmpty()) {
+      toast("Add a main video before adding an image layer.");
+      return;
+    }
+    long total = totalMs();
+    if (total < 500L) {
+      toast("The V1 timeline is too short for an image layer.");
+      return;
+    }
+    long start = Math.min((long) tlTime, Math.max(0L, total - 500L));
+    long duration = Math.min(3000L, total - start);
+    Project.Clip k = new Project.Clip("Image Layer", uri.toString(), start, duration);
+    k.isImage = true;
+    k.sourceDurMs = 0L;
+
+    int existing = 0;
+    for (Project.Track track : project.tracks) {
+      if (track.type == Project.TrackType.OVERLAY) existing += track.clips.size();
+    }
+    float cw = canvas.getWidth(), ch = canvas.getHeight();
+    k.offX = ((existing % 3) - 1) * 0.30f * cw;
+    k.offY = (((existing / 3) % 2 == 0) ? -0.22f : 0.22f) * ch;
+    k.scale = 0.5f;
+
+    Project.Track overlayTrack = project.getTrack(Project.TrackType.OVERLAY);
+    if (overlayTrack == null) {
+      toast("Overlay track not found.");
+      return;
+    }
+    overlayTrack.addClip(k);
+    sel = -1;
+    selOverlay = k;
+    activeImageUri = null;
+    updateOverlays();
+    updateLayerToolVisibility();
+    if (tv != null) tv.invalidate();
+    toast("Image layer added. Drag or resize it on the preview.");
   }
 
   private void addImageToV1Sequence(Uri uri) {
@@ -3491,7 +3534,7 @@ public class MainActivity extends Activity {
     loadThumbs(uri, sourceIndex);
     saveProject();
     if (tv != null) tv.invalidate();
-    toast("10 sec image next V1 clip mein add ho gayi");
+    toast("10-second image added after the selected V1 clip.");
   }
 
   private void roundPill(TextView t, int color) {
@@ -3527,11 +3570,11 @@ public class MainActivity extends Activity {
       @Override
       public void onClick(View view) {
         if (clips.isEmpty()) {
-          toast("Pehle Media se video chuno");
+          toast("Select a video from Media first.");
           return;
         }
         if (sel < 0 && selOverlay == null) {
-          toast("Pehle timeline me clip ya layer select karo");
+          toast("Select a clip or layer on the timeline first.");
           return;
         }
         action.run();
@@ -3542,13 +3585,13 @@ public class MainActivity extends Activity {
   private void freezeFrame() {
     final Uri freezeUri = currentSourceUri();
     if (freezeUri == null) {
-      toast("Pehle Media se video chuno");
+      toast("Select a video from Media first.");
       return;
     }
     final int posMs = srcPosAtPlayhead();
     final int atTl = tlTime;
     final long len = Math.max(500L, Math.min(2000L, (long) (totalMs() - tlTime)));
-    toast("Freeze ban raha hai...");
+    toast("Creating freeze frame...");
     new Thread(new Runnable() {
       @Override
       public void run() {
@@ -3576,7 +3619,7 @@ public class MainActivity extends Activity {
           @Override
           public void run() {
             if (result == null) {
-              toast("Freeze nahi ban paya");
+              toast("Could not create freeze frame.");
               return;
             }
             Project.Clip k = new Project.Clip("Freeze",
@@ -3590,7 +3633,7 @@ public class MainActivity extends Activity {
             selOverlay = k;
             updateOverlays();
             if (tv != null) tv.invalidate();
-            toast("Freeze add ho gaya");
+            toast("Freeze frame added.");
           }
         });
       }
@@ -3732,7 +3775,7 @@ public class MainActivity extends Activity {
 
   private void onMicRecordPressed() {
     if (!micRecording && (clips == null || clips.isEmpty())) {
-      toast("Pehle V1 mein video add karo");
+      toast("Add a video to V1 first.");
       return;
     }
     if (micRecording || micCountdownRunning) {
@@ -3762,7 +3805,7 @@ public class MainActivity extends Activity {
     if (requestCode == 71 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
       onMicRecordPressed();
     } else if (requestCode == 71) {
-      toast("Mic permission allow karo");
+      toast("Please allow microphone permission.");
     }
   }
 
@@ -3771,7 +3814,7 @@ public class MainActivity extends Activity {
     if (clips == null || clips.isEmpty()) {
       micCountdownRunning = false;
       micHandler.removeCallbacks(micCountdownTick);
-      toast("Pehle V1 mein video add karo");
+      toast("Add a video to V1 first.");
       refreshMicPanel();
       return;
     }
@@ -3817,10 +3860,10 @@ public class MainActivity extends Activity {
       micMeter.setLevel(0.08f);
       refreshMicPanel();
       micHandler.post(micLevelTick);
-      toast("Recording start");
+      toast("Recording started.");
     } catch (Exception e) {
       releaseMicRecorder(false);
-      toast("Recording start nahi hui: mic check karo");
+      toast("Recording started. nahi hui: mic check karo");
     }
   }
 
@@ -3843,7 +3886,7 @@ public class MainActivity extends Activity {
     }
     if (tv != null) tv.invalidate();
     saveProject();
-    toast("Voice layer timeline mein add ho gayi");
+    toast("Voice layer added to the timeline.");
   }
 
   private void stopMicRecording() {
