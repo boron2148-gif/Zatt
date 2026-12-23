@@ -1747,6 +1747,7 @@ public class MainActivity extends Activity {
   private AudioLevelMeter micMeter;
   private MediaRecorder micRecorder;
   private Project.Clip micTimelineClip;
+  private boolean micPreviousV1Muted = false;
   private boolean micTimerEnabled = true, micRecording = false, micCountdownRunning = false;
   private int micCountdownValue = 3;
   private long micRecordingStartedAt = 0L;
@@ -3478,17 +3479,8 @@ public class MainActivity extends Activity {
     if (micElapsedText != null) micElapsedText.setVisibility(state);
     if (micRecordButton != null) micRecordButton.setVisibility(state);
     if (micStatusText != null) micStatusText.setVisibility(state);
-    if (visible) {
-      // Mic UI is attached to the activity root, above the editor's XML buttons.
-      if (micPanel != null) micPanel.bringToFront();
-      if (micTimerToggle != null) micTimerToggle.bringToFront();
-      if (micCloseButton != null) micCloseButton.bringToFront();
-      if (micMeter != null) micMeter.bringToFront();
-      if (micCountdownText != null) micCountdownText.bringToFront();
-      if (micElapsedText != null) micElapsedText.bringToFront();
-      if (micRecordButton != null) micRecordButton.bringToFront();
-      if (micStatusText != null) micStatusText.bringToFront();
-    }
+    // Popup views live in the editor overlay; the XML control strip is a higher sibling layer.
+    // This keeps Play/Undo/Redo/Export/Delete icons visible and clickable above the popup.
   }
 
   private void buildMicRecorderPanel() {
@@ -3559,7 +3551,7 @@ public class MainActivity extends Activity {
   }
 
   private void placeMic(View v, float l, float t, float r, float b) {
-    FrameLayout host = (FrameLayout) findViewById(android.R.id.content);
+    FrameLayout host = overlay;
     FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
         (int) ((r - l) * W), (int) ((b - t) * H));
     p.leftMargin = (int) (l * W);
@@ -3642,9 +3634,16 @@ public class MainActivity extends Activity {
       micRecorder.prepare();
       micRecorder.start();
       micOutputPath = output.getAbsolutePath();
+      micPreviousV1Muted = v1Muted;
       micRecording = true;
       micRecordingStartedAt = SystemClock.elapsedRealtime();
       addLiveVoiceLayer(output);
+      // Start the editor preview and keep the source video's audio muted during voice capture.
+      if (videoView != null && !clips.isEmpty()) {
+        ensurePlaylist();
+        videoView.setVolume(0f);
+        videoView.play();
+      }
       micElapsedText.setText("00:00");
       micCountdownText.setText("REC");
       micMeter.setLevel(0.08f);
@@ -3684,6 +3683,7 @@ public class MainActivity extends Activity {
       try { micRecorder.stop(); } catch (Exception ignored) { }
       micRecording = false;
       micHandler.removeCallbacks(micLevelTick);
+      if (videoView != null) videoView.setVolume(micPreviousV1Muted ? 0f : 1f);
       releaseMicRecorder(true);
       if (micMeter != null) micMeter.setLevel(0f);
       refreshMicPanel();
