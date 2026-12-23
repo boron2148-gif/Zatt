@@ -179,7 +179,7 @@ public class ExportActivity extends Activity {
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
-                                Toast.makeText(ctx, ok ? "Saved to Movies/Zatt"
+                                Toast.makeText(ctx, ok ? "Saved to gallery: Movies/ClassicEditor"
                                         : "Gallery me copy nahi hui (app ke folder me hai)",
                                         Toast.LENGTH_LONG).show();
                             }
