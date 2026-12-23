@@ -96,6 +96,27 @@ public class Exporter {
         outFile = out;
         if (out.exists()) out.delete();
 
+        // FFmpeg handles the multi-track video/image/audio graph. Text/effect
+        // projects stay on the existing Media3 path until equivalent filters exist.
+        if (FfmpegRenderer.canRender(p)) {
+            running = true;
+            FfmpegRenderer.start(ctx, p, cfg, out, new FfmpegRenderer.Callback() {
+                @Override public void onProgress(int percent) {
+                    cb.onProgress(percent);
+                }
+                @Override public void onDone(File file) {
+                    running = false;
+                    note = "Rendered with FFmpeg multi-track engine";
+                    cb.onDone(file);
+                }
+                @Override public void onError(String message) {
+                    running = false;
+                    cb.onError("FFmpeg export failed: " + message);
+                }
+            });
+            return;
+        }
+
         // resolution: height "shorter side" maani jaati hai (portrait me width)
         int outW, outH;
         if (p.aspect >= 1f) {
