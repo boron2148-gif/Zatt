@@ -492,7 +492,13 @@ public class MainActivity extends Activity {
 
     handler.post(ticker);
     if (restoreData != null && videoUri != null) {
-      videoView.loadSingle(videoUri);
+      if (isImageSource(videoUri)) {
+        ProjectData saved = restoreData;
+        restoreData = null;
+        restoreSavedProject(saved, 10000L, 0, 0);
+      } else {
+        videoView.loadSingle(videoUri);
+      }
     }
   }
 
