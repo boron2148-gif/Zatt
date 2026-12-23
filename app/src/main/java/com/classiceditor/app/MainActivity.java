@@ -398,7 +398,7 @@ public class MainActivity extends Activity {
     buildMicRecorderPanel();
     findViewById(R.id.btnMic).setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) {
-        if (micPanel != null) micPanel.setVisibility(View.VISIBLE);
+        setMicPanelVisible(true);
         refreshMicPanel();
       }
     });
@@ -3461,6 +3461,18 @@ public class MainActivity extends Activity {
     }).start();
   }
 
+  private void setMicPanelVisible(boolean visible) {
+    int state = visible ? View.VISIBLE : View.GONE;
+    if (micPanel != null) micPanel.setVisibility(state);
+    if (micTimerToggle != null) micTimerToggle.setVisibility(state);
+    if (micCloseButton != null) micCloseButton.setVisibility(state);
+    if (micMeter != null) micMeter.setVisibility(state);
+    if (micCountdownText != null) micCountdownText.setVisibility(state);
+    if (micElapsedText != null) micElapsedText.setVisibility(state);
+    if (micRecordButton != null) micRecordButton.setVisibility(state);
+    if (micStatusText != null) micStatusText.setVisibility(state);
+  }
+
   private void buildMicRecorderPanel() {
     micTimerEnabled = getPreferences(MODE_PRIVATE).getBoolean("mic_timer_enabled", true);
     android.graphics.drawable.GradientDrawable panelBg = new android.graphics.drawable.GradientDrawable();
@@ -3494,7 +3506,7 @@ public class MainActivity extends Activity {
     ((TextView) micCloseButton).setBackground(circleBg(0xFF303030));
     place(micCloseButton, 0.939f, 0.028f, 0.979f, 0.112f);
     micCloseButton.setOnClickListener(new View.OnClickListener() {
-      @Override public void onClick(View v) { micPanel.setVisibility(View.GONE); }
+      @Override public void onClick(View v) { setMicPanelVisible(false); }
     });
 
     micMeter = new AudioLevelMeter(this);
@@ -3527,6 +3539,7 @@ public class MainActivity extends Activity {
     micStatusText.setGravity(Gravity.CENTER);
     place(micStatusText, 0.795f, 0.525f, 0.944f, 0.580f);
     refreshMicPanel();
+    setMicPanelVisible(false);
   }
 
   private android.graphics.drawable.GradientDrawable circleBg(int color) {
