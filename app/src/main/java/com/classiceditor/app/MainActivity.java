@@ -1741,7 +1741,8 @@ public class MainActivity extends Activity {
   private ImageView trimModeButton, trimIdleButton;
   private View trimPlateBackground, trimLeftButton, trimRightButton, splitButton, freezeButton;
   private boolean trimPlateOpen = false;
-  private View micPanel, micTimerToggle, micRecordButton, micCloseButton;
+  private View micPanel, micRecordButton, micCloseButton;
+  private ImageView micTimerToggle;
   private TextView micCountdownText, micElapsedText, micStatusText;
   private AudioLevelMeter micMeter;
   private MediaRecorder micRecorder;
@@ -3483,12 +3484,10 @@ public class MainActivity extends Activity {
     place(micPanel, 0.695f, 0.010f, 0.995f, 0.600f);
     micPanel.setVisibility(View.GONE);
 
-    micTimerToggle = new TextView(this);
-    ((TextView) micTimerToggle).setText("◷");
-    ((TextView) micTimerToggle).setTextColor(0xFFFFFFFF);
-    ((TextView) micTimerToggle).setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.052f * H);
-    ((TextView) micTimerToggle).setGravity(Gravity.CENTER);
-    micTimerToggle.setBackground(circleBg(micTimerEnabled ? 0xFF315CF5 : 0xFF444444));
+    micTimerToggle = new ImageView(this);
+    micTimerToggle.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    micTimerToggle.setImageResource(micTimerEnabled ? R.drawable.mic_timer_on : R.drawable.mic_timer_off);
+    micTimerToggle.setBackgroundColor(0x00000000);
     place(micTimerToggle, 0.710f, 0.028f, 0.751f, 0.118f);
     micTimerToggle.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) {
@@ -3558,7 +3557,7 @@ public class MainActivity extends Activity {
   }
 
   private void refreshMicPanel() {
-    if (micTimerToggle != null) micTimerToggle.setBackground(circleBg(micTimerEnabled ? 0xFF315CF5 : 0xFF444444));
+    if (micTimerToggle != null) micTimerToggle.setImageResource(micTimerEnabled ? R.drawable.mic_timer_on : R.drawable.mic_timer_off);
     if (micRecordButton != null) micRecordButton.setBackground(recordButtonBg(micRecording));
     if (micCountdownText != null && !micCountdownRunning) micCountdownText.setText(micRecording ? "REC" : (micTimerEnabled ? "3" : "●"));
     if (micStatusText != null) {
@@ -3631,6 +3630,25 @@ public class MainActivity extends Activity {
     }
   }
 
+  private void addVoiceRecordingToTimeline(Uri uri) {
+    long duration = getMediaDurationMs(uri);
+    if (duration <= 0) {
+      toast("Voice recording save nahi hui");
+      return;
+    }
+    Project.Track audioTrack = project.getTrack(Project.TrackType.AUDIO);
+    if (audioTrack == null) {
+      toast("Audio track nahi mila");
+      return;
+    }
+    Project.Clip voice = new Project.Clip("Voice", uri.toString(), 0, duration);
+    voice.sourceDurMs = duration;
+    audioTrack.addClip(voice);
+    if (tv != null) tv.invalidate();
+    saveProject();
+    toast("Voice layer timeline mein add ho gayi");
+  }
+
   private void stopMicRecording() {
     if (micRecording) {
       try { micRecorder.stop(); } catch (Exception ignored) { }
@@ -3640,9 +3658,8 @@ public class MainActivity extends Activity {
       if (micMeter != null) micMeter.setLevel(0f);
       refreshMicPanel();
       if (micOutputPath != null) {
-        addMusic(Uri.fromFile(new java.io.File(micOutputPath)));
+        addVoiceRecordingToTimeline(Uri.fromFile(new java.io.File(micOutputPath)));
         micOutputPath = null;
-        toast("Voice recording timeline mein add ho gayi");
       }
     } else {
       releaseMicRecorder(false);
