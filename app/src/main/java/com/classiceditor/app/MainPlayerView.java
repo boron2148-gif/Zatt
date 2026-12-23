@@ -114,10 +114,20 @@ public class MainPlayerView extends TextureView {
                     .setStartPositionMs(gStart[k])
                     .setEndPositionMs(gEnd[k])
                     .build();
-            items.add(new MediaItem.Builder()
-                    .setUri(srcUris.get(gSrc[k]))
-                    .setClippingConfiguration(cc)
-                    .build());
+            MediaItem.Builder mediaBuilder = new MediaItem.Builder().setUri(srcUris.get(gSrc[k]));
+            boolean imageClip = false;
+            for (int i = 0; i < n; i++) {
+                if (cg[i] == k && clips.get(i).length > 4 && clips.get(i)[4] == 1) {
+                    imageClip = true;
+                    break;
+                }
+            }
+            if (imageClip) {
+                mediaBuilder.setImageDurationMs(Math.max(1L, gEnd[k] - gStart[k]));
+            } else {
+                mediaBuilder.setClippingConfiguration(cc);
+            }
+            items.add(mediaBuilder.build());
         }
         clipGroup = cg;
         clipOff = co;
