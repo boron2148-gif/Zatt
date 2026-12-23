@@ -1773,6 +1773,38 @@ public class MainActivity extends Activity {
       micHandler.postDelayed(this, 90L);
     }
   };
+  private View micPanel, micTimerToggle, micRecordButton, micCloseButton;
+  private TextView micCountdownText, micElapsedText, micStatusText;
+  private AudioLevelMeter micMeter;
+  private MediaRecorder micRecorder;
+  private boolean micTimerEnabled = true, micRecording = false, micCountdownRunning = false;
+  private int micCountdownValue = 3;
+  private long micRecordingStartedAt = 0L;
+  private String micOutputPath = null;
+  private final Handler micHandler = new Handler(Looper.getMainLooper());
+  private final Runnable micCountdownTick = new Runnable() {
+    @Override public void run() {
+      if (!micCountdownRunning) return;
+      if (micCountdownValue > 1) {
+        micCountdownValue--;
+        micCountdownText.setText(String.valueOf(micCountdownValue));
+        micHandler.postDelayed(this, 1000L);
+      } else {
+        micCountdownRunning = false;
+        micCountdownText.setText("REC");
+        startMicRecordingNow();
+      }
+    }
+  };
+  private final Runnable micLevelTick = new Runnable() {
+    @Override public void run() {
+      if (!micRecording || micRecorder == null) return;
+      try { micMeter.setLevel(Math.min(1f, micRecorder.getMaxAmplitude() / 18000f)); } catch (Exception ignored) { }
+      long ms = SystemClock.elapsedRealtime() - micRecordingStartedAt;
+      micElapsedText.setText(String.format(Locale.US, "%02d:%02d", ms / 60000, (ms / 1000) % 60));
+      micHandler.postDelayed(this, 90L);
+    }
+  };
   private boolean trimSelectionState = false;
   private Bitmap trimScissorOn, trimScissorOff;
 
@@ -3624,6 +3656,218 @@ public class MainActivity extends Activity {
       if (micMeter != null) micMeter.setLevel(0f);
       refreshMicPanel();
       toast(micOutputPath != null ? "Audio save: " + new java.io.File(micOutputPath).getName() : "Recording stopped");
+    } else {
+      releaseMicRecorder(false);
+      refreshMicPanel();
+    }
+  }
+
+  private void releaseMicRecorder(boolean keepFile) {
+    if (micRecorder != null) {
+      try { micRecorder.reset(); } catch (Exception ignored) { }
+      try { micRecorder.release(); } catch (Exception ignored) { }
+      micRecorder = null;
+    }
+    if (!keepFile && micOutputPath != null) {
+      try { new java.io.File(micOutputPath).delete(); } catch (Exception ignored) { }
+      micOutputPath = null;
+    }
+  }
+
+  private static class AudioLevelMeter extends View {
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float level = 0f;
+    AudioLevelMeter(Context context) { super(context); }
+    void setLevel(float value) { level = Math.max(0f, Math.min(1f, value)); invalidate(); }
+    @Override protected void onDraw(Canvas canvas) {
+      super.onDraw(canvas);
+      int bars = 36;
+      float colW = getWidth() * 0.28f;
+      float gap = getWidth() * 0.20f;
+      float barH = getHeight() / (bars * 1.55f);
+      for (int col = 0; col < 2; col++) {
+        for (int i = 0; i < bars; i++) {
+          float strength = (float) i / (bars - 1);
+          boolean lit = strength <= level * 1.18f;
+          paint.setColor(!lit ? 0xFF252525 : (strength > 0.78f ? 0xFFFF2424 : strength > 0.55f ? 0xFFFFD52A : 0xFF18E64B));
+          float left = col * (colW + gap);
+          float top = getHeight() - (i + 1) * (barH * 1.55f);
+          canvas.drawRoundRect(left, top, left + colW, top + barH, 3f, 3f, paint);
+        }
+      }
+    }
+  }
+
+  private void buildMicRecorderPanel() {
+    micTimerEnabled = getPreferences(MODE_PRIVATE).getBoolean("mic_timer_enabled", true);
+    android.graphics.drawable.GradientDrawable panelBg = new android.graphics.drawable.GradientDrawable();
+    panelBg.setColor(0xFF050505);
+    panelBg.setCornerRadius(0.035f * H);
+    micPanel = new View(this);
+    micPanel.setBackground(panelBg);
+    place(micPanel, 0.695f, 0.010f, 0.995f, 0.600f);
+    micPanel.setVisibility(View.GONE);
+
+    micTimerToggle = new TextView(this);
+    ((TextView) micTimerToggle).setText("◷");
+    ((TextView) micTimerToggle).setTextColor(0xFFFFFFFF);
+    ((TextView) micTimerToggle).setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.052f * H);
+    ((TextView) micTimerToggle).setGravity(Gravity.CENTER);
+    micTimerToggle.setBackground(circleBg(micTimerEnabled ? 0xFF315CF5 : 0xFF444444));
+    place(micTimerToggle, 0.710f, 0.028f, 0.751f, 0.118f);
+    micTimerToggle.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) {
+        micTimerEnabled = !micTimerEnabled;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("mic_timer_enabled", micTimerEnabled).apply();
+        refreshMicPanel();
+      }
+    });
+
+    micCloseButton = new TextView(this);
+    ((TextView) micCloseButton).setText("×");
+    ((TextView) micCloseButton).setTextColor(0xFFFFFFFF);
+    ((TextView) micCloseButton).setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.075f * H);
+    ((TextView) micCloseButton).setGravity(Gravity.CENTER);
+    ((TextView) micCloseButton).setBackground(circleBg(0xFF303030));
+    place(micCloseButton, 0.939f, 0.028f, 0.979f, 0.112f);
+    micCloseButton.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) { micPanel.setVisibility(View.GONE); }
+    });
+
+    micMeter = new AudioLevelMeter(this);
+    place(micMeter, 0.724f, 0.155f, 0.795f, 0.492f);
+
+    micCountdownText = new TextView(this);
+    micCountdownText.setText("3");
+    micCountdownText.setTextColor(0xFFFFFFFF);
+    micCountdownText.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.115f * H);
+    micCountdownText.setGravity(Gravity.CENTER);
+    place(micCountdownText, 0.845f, 0.185f, 0.935f, 0.325f);
+
+    micElapsedText = new TextView(this);
+    micElapsedText.setText("00:00");
+    micElapsedText.setTextColor(0xFFFFFFFF);
+    micElapsedText.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.035f * H);
+    micElapsedText.setGravity(Gravity.CENTER);
+    place(micElapsedText, 0.795f, 0.445f, 0.862f, 0.515f);
+
+    micRecordButton = new View(this);
+    micRecordButton.setBackground(recordButtonBg(false));
+    place(micRecordButton, 0.875f, 0.380f, 0.944f, 0.525f);
+    micRecordButton.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) { onMicRecordPressed(); }
+    });
+
+    micStatusText = new TextView(this);
+    micStatusText.setTextColor(0xFFBDBDBD);
+    micStatusText.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.020f * H);
+    micStatusText.setGravity(Gravity.CENTER);
+    place(micStatusText, 0.795f, 0.525f, 0.944f, 0.580f);
+    refreshMicPanel();
+  }
+
+  private android.graphics.drawable.GradientDrawable circleBg(int color) {
+    android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+    d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+    d.setColor(color);
+    return d;
+  }
+
+  private android.graphics.drawable.GradientDrawable recordButtonBg(boolean recording) {
+    android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+    d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+    d.setColor(recording ? 0xFFB71C1C : 0xFFEF382B);
+    d.setStroke(Math.max(3, dpx(3)), 0xFFFFFFFF);
+    return d;
+  }
+
+  private void refreshMicPanel() {
+    if (micTimerToggle != null) micTimerToggle.setBackground(circleBg(micTimerEnabled ? 0xFF315CF5 : 0xFF444444));
+    if (micRecordButton != null) micRecordButton.setBackground(recordButtonBg(micRecording));
+    if (micCountdownText != null && !micCountdownRunning) micCountdownText.setText(micRecording ? "REC" : (micTimerEnabled ? "3" : "●"));
+    if (micStatusText != null) {
+      micStatusText.setText(micRecording ? "● Recording" : (micTimerEnabled ? "Timer ON • Ready" : "Timer OFF • Ready"));
+      micStatusText.setTextColor(micRecording ? 0xFFFF5252 : 0xFFBDBDBD);
+    }
+  }
+
+  private void onMicRecordPressed() {
+    if (micRecording || micCountdownRunning) {
+      micCountdownRunning = false;
+      micHandler.removeCallbacks(micCountdownTick);
+      stopMicRecording();
+      return;
+    }
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 71);
+      return;
+    }
+    if (micTimerEnabled) {
+      micCountdownRunning = true;
+      micCountdownValue = 3;
+      micCountdownText.setText("3");
+      micStatusText.setText("Starting in 3...");
+      micHandler.postDelayed(micCountdownTick, 1000L);
+    } else {
+      startMicRecordingNow();
+    }
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    if (requestCode == 71 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+      onMicRecordPressed();
+    } else if (requestCode == 71) {
+      toast("Mic permission allow karo");
+    }
+  }
+
+  private void startMicRecordingNow() {
+    if (micRecording) return;
+    java.io.File folder = getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC);
+    if (folder == null) folder = getFilesDir();
+    if (!folder.exists()) folder.mkdirs();
+    java.io.File output = new java.io.File(folder, "Zatt_Voice_" + System.currentTimeMillis() + ".m4a");
+    try {
+      if (android.os.Build.VERSION.SDK_INT >= 31) micRecorder = new MediaRecorder(this);
+      else micRecorder = new MediaRecorder();
+      micRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+      micRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+      micRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+      micRecorder.setAudioSamplingRate(44100);
+      micRecorder.setAudioEncodingBitRate(128000);
+      micRecorder.setOutputFile(output.getAbsolutePath());
+      micRecorder.prepare();
+      micRecorder.start();
+      micOutputPath = output.getAbsolutePath();
+      micRecording = true;
+      micRecordingStartedAt = SystemClock.elapsedRealtime();
+      micElapsedText.setText("00:00");
+      micCountdownText.setText("REC");
+      micMeter.setLevel(0.08f);
+      refreshMicPanel();
+      micHandler.post(micLevelTick);
+      toast("Recording start");
+    } catch (Exception e) {
+      releaseMicRecorder(false);
+      toast("Recording start nahi hui: mic check karo");
+    }
+  }
+
+  private void stopMicRecording() {
+    if (micRecording) {
+      try { micRecorder.stop(); } catch (Exception ignored) { }
+      micRecording = false;
+      micHandler.removeCallbacks(micLevelTick);
+      releaseMicRecorder(true);
+      if (micMeter != null) micMeter.setLevel(0f);
+      refreshMicPanel();
+      if (micOutputPath != null) {
+        File unused = null;
+        addMusic(Uri.fromFile(new java.io.File(micOutputPath)));
+        toast("Voice recording timeline mein add ho gayi");
+      }
     } else {
       releaseMicRecorder(false);
       refreshMicPanel();
