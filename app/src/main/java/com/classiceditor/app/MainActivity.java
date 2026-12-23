@@ -3263,7 +3263,10 @@ public class MainActivity extends Activity {
     } catch (Exception ignored) { }
 
     String pickedKind = data.getStringExtra(MediaPickerActivity.EXTRA_KIND);
-    if ((requestCode == PICK_VIDEO && "image".equals(pickedKind)) || requestCode == PICK_IMAGE) {
+    boolean pickedImage = requestCode == PICK_IMAGE
+        || ((requestCode == PICK_VIDEO || requestCode == PICK_APPEND_VIDEO)
+            && ("image".equals(pickedKind) || isImageSource(data.getData())));
+    if (pickedImage) {
       addImageToV1Sequence(data.getData());
       return;
     }
