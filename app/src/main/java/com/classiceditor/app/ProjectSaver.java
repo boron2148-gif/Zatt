@@ -59,6 +59,7 @@ public class ProjectSaver {
                 a.put(c[1]);
                 a.put(c[2]);
                 a.put(c[3]);
+                a.put(c.length > 4 ? c[4] : 0);
                 ca.put(a);
             }
             o.put("clips", ca);
