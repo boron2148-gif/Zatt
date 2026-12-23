@@ -122,17 +122,16 @@ final class FfmpegRenderer {
             addInput(inputArgs, inputs, path, opts);
             int videoIndex = index++;
             String v = "[v" + clipNo + "]";
-            filters.append("[").append(videoIndex).append(":v]")
-                    .append("scale=").append(w).append(":").append(h)
-                    .append(":force_original_aspect_ratio=decrease,")
-                    .append("pad=").append(w).append(":").append(h).append(":(ow-iw)/2:(oh-ih)/2,")
-                    .append("setsar=1");
+            filters.append("[").append(videoIndex).append(":v]").append("setsar=1");
             if (Math.abs(p.mainRot) > 0.01f) {
                 filters.append(",rotate=").append(String.format(Locale.US, "%.6f", p.mainRot * Math.PI / 180.0))
                         .append(":ow=rotw(iw):oh=roth(ih):c=black");
             }
             if (p.mainFlipH) filters.append(",hflip");
-            filters.append(",fps=").append(fps).append(",format=yuv420p,")
+            filters.append(",scale=").append(w).append(":").append(h)
+                    .append(":force_original_aspect_ratio=decrease,")
+                    .append("pad=").append(w).append(":").append(h).append(":(ow-iw)/2:(oh-ih)/2,")
+                    .append("fps=").append(fps).append(",format=yuv420p,")
                     .append("setpts=PTS-STARTPTS").append(v).append(";");
             videoParts.add(v);
 
@@ -141,6 +140,7 @@ final class FfmpegRenderer {
                 String a = "[a" + clipNo + "]";
                 filters.append("[").append(videoIndex).append(":a]")
                         .append("atrim=duration=").append(sec(duration))
+                        .append(",aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo")
                         .append(",asetpts=PTS-STARTPTS").append(a).append(";");
                 audioParts.add(a);
             } else {
@@ -228,6 +228,7 @@ final class FfmpegRenderer {
             long delay = Math.max(0L, layer.startMs);
             filters.append("[").append(audioInput).append(":a]")
                     .append("atrim=duration=").append(sec(duration))
+                    .append(",aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo")
                     .append(",asetpts=PTS-STARTPTS,adelay=").append(delay).append("|").append(delay)
                     .append(a).append(";");
             music.add(a);
