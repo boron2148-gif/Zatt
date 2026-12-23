@@ -1452,11 +1452,11 @@ public class MainActivity extends Activity {
           if (y < toolbarB()) {
             mode = 0;
             if (x < 0.10f * W) {
-              togglePlay();
+              toggleExpand(false);
             } else if (selOverlay != null && x >= 0.76f * W && x <= 0.88f * W) {
               deleteSelectedOverlay();
             } else if (x > 0.90f * W) {
-              toggleExpand(false);
+              togglePlay();
             }
             invalidate();
             return true;
