@@ -11,6 +11,14 @@
         android:scaleType="fitXY"
         android:src="@drawable/editor_ui" />
 
+    <!-- Dark charcoal tint: background design gets darker, controls stay crisp. -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#66000000"
+        android:clickable="false"
+        android:focusable="false" />
+
     <!-- preview, timeline, time boxes aur 10 buttons code se yahan aate hain -->
     <FrameLayout
         android:id="@+id/overlay"
