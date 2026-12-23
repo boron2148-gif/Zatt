@@ -398,6 +398,10 @@ public class MainActivity extends Activity {
     buildMicRecorderPanel();
     findViewById(R.id.btnMic).setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) {
+        if (clips == null || clips.isEmpty()) {
+          toast("Pehle V1 mein video add karo");
+          return;
+        }
         setMicPanelVisible(true);
         refreshMicPanel();
       }
@@ -3602,6 +3606,10 @@ public class MainActivity extends Activity {
   }
 
   private void onMicRecordPressed() {
+    if (!micRecording && (clips == null || clips.isEmpty())) {
+      toast("Pehle V1 mein video add karo");
+      return;
+    }
     if (micRecording || micCountdownRunning) {
       micCountdownRunning = false;
       micHandler.removeCallbacks(micCountdownTick);
@@ -3635,6 +3643,13 @@ public class MainActivity extends Activity {
 
   private void startMicRecordingNow() {
     if (micRecording) return;
+    if (clips == null || clips.isEmpty()) {
+      micCountdownRunning = false;
+      micHandler.removeCallbacks(micCountdownTick);
+      toast("Pehle V1 mein video add karo");
+      refreshMicPanel();
+      return;
+    }
     java.io.File folder = getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC);
     if (folder == null) folder = getFilesDir();
     if (!folder.exists()) folder.mkdirs();
