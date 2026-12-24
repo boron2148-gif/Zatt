@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
   private ImageView micDeleteButton;
   private View volumePanel;
   private ImageView volumeSpeakerButton;
+  private View volumeCloseButton;
   private TextView volumePercentText;
   private VolumeSliderView volumeSlider;
   private float v1Volume = 1f;
@@ -119,16 +120,19 @@ public class MainActivity extends Activity {
     volumeSpeakerButton = new ImageView(this);
     volumeSpeakerButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
     volumeSpeakerButton.setBackgroundColor(0x00000000);
+    volumeSpeakerButton.setVisibility(View.GONE);
     placeMic(volumeSpeakerButton, 0.716f, 0.095f, 0.765f, 0.205f);
     volumeSpeakerButton.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) { toggleV1Mute(); }
     });
 
     TextView close = new TextView(this);
+    volumeCloseButton = close;
     close.setText("×");
     close.setTextColor(0xFFFFFFFF);
     close.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.075f * H);
     close.setGravity(Gravity.CENTER);
+    close.setVisibility(View.GONE);
     close.setBackground(circleBg(0xFF777777));
     placeMic(close, 0.955f, 0.035f, 0.987f, 0.115f);
     close.setOnClickListener(new View.OnClickListener() {
@@ -138,6 +142,7 @@ public class MainActivity extends Activity {
     volumeSlider = new VolumeSliderView(this);
     placeMic(volumeSlider, 0.785f, 0.140f, 0.895f, 0.535f);
     volumeSlider.setValue(v1Muted ? 0f : v1Volume);
+    volumeSlider.setVisibility(View.GONE);
     volumeSlider.setOnVolumeChanged(new VolumeSliderView.Listener() {
       @Override public void onChanged(float value) {
         v1Volume = value;
@@ -151,6 +156,7 @@ public class MainActivity extends Activity {
     volumePercentText.setTextColor(0xFFFFFFFF);
     volumePercentText.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.050f * H);
     volumePercentText.setGravity(Gravity.CENTER);
+    volumePercentText.setVisibility(View.GONE);
     volumePercentText.setBackgroundColor(0x66777777);
     placeMic(volumePercentText, 0.725f, 0.465f, 0.805f, 0.535f);
     updateVolumePopup();
@@ -160,6 +166,10 @@ public class MainActivity extends Activity {
     if (volumePanel == null) buildVolumePopup();
     setMicPanelVisible(false);
     volumePanel.setVisibility(View.VISIBLE);
+    volumeSpeakerButton.setVisibility(View.VISIBLE);
+    volumeCloseButton.setVisibility(View.VISIBLE);
+    volumeSlider.setVisibility(View.VISIBLE);
+    volumePercentText.setVisibility(View.VISIBLE);
     volumePanel.bringToFront();
     volumeSpeakerButton.bringToFront();
     volumeSlider.bringToFront();
@@ -169,6 +179,10 @@ public class MainActivity extends Activity {
 
   private void hideVolumePopup() {
     if (volumePanel != null) volumePanel.setVisibility(View.GONE);
+    if (volumeSpeakerButton != null) volumeSpeakerButton.setVisibility(View.GONE);
+    if (volumeCloseButton != null) volumeCloseButton.setVisibility(View.GONE);
+    if (volumeSlider != null) volumeSlider.setVisibility(View.GONE);
+    if (volumePercentText != null) volumePercentText.setVisibility(View.GONE);
   }
 
   private void updateVolumePopup() {
