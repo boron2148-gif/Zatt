@@ -25,6 +25,7 @@ public class ProjectSaver {
         public long totalMs;
         public long playheadMs;
         public boolean v1Muted;
+        public float v1Volume = 1f;
         public float textPx;
         public float mainOffX, mainOffY, mainScale = 1f, mainRot;
         public boolean mainFlip;
@@ -45,6 +46,7 @@ public class ProjectSaver {
             o.put("totalMs", d.totalMs);
             o.put("playheadMs", d.playheadMs);
             o.put("v1Muted", d.v1Muted);
+            o.put("v1Volume", d.v1Volume);
             o.put("textPx", d.textPx);
             o.put("mainOffX", d.mainOffX);
             o.put("mainOffY", d.mainOffY);
@@ -87,6 +89,7 @@ public class ProjectSaver {
                         ko.put("scale", k.scale);
                         ko.put("rotation", k.rotation);
                         ko.put("alpha", k.alpha);
+                        ko.put("volume", k.volume);
                         ko.put("seq", k.seq);
                         ko.put("lane", k.lane);
                         kc.put(ko);
