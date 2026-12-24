@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
   private MainPlayerView videoView;
   private String playlistKey = "";
   private ImageView delBtn;
+  private ImageView micDeleteButton;
   private int delState = -1;
 
   // select kiya ho to Delete jalta hai (laal), warna bujha hua
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
     if (st == delState) return;
     delState = st;
     delBtn.setImageResource(on ? R.drawable.delete_on : R.drawable.delete_off);
+    if (micDeleteButton != null) micDeleteButton.setImageResource(on ? R.drawable.delete_on : R.drawable.delete_off);
   }
 
   private boolean v1Muted = false;          // V1 (main video) ki awaaz band hai ya nahi
@@ -3647,6 +3649,7 @@ public class MainActivity extends Activity {
     if (micPanel != null) micPanel.setVisibility(state);
     if (micTimerToggle != null) micTimerToggle.setVisibility(state);
     if (micCloseButton != null) micCloseButton.setVisibility(state);
+    if (micDeleteButton != null) micDeleteButton.setVisibility(state);
     if (micMeter != null) micMeter.setVisibility(state);
     if (micCountdownText != null) micCountdownText.setVisibility(state);
     if (micElapsedText != null) micElapsedText.setVisibility(state);
@@ -3657,6 +3660,7 @@ public class MainActivity extends Activity {
       if (micPanel != null) micPanel.bringToFront();
       if (micTimerToggle != null) micTimerToggle.bringToFront();
       if (micCloseButton != null) micCloseButton.bringToFront();
+      if (micDeleteButton != null) micDeleteButton.bringToFront();
       if (micMeter != null) micMeter.bringToFront();
       if (micCountdownText != null) micCountdownText.bringToFront();
       if (micElapsedText != null) micElapsedText.bringToFront();
@@ -3714,6 +3718,20 @@ public class MainActivity extends Activity {
     placeMic(micCloseButton, 0.939f, 0.028f, 0.979f, 0.112f);
     micCloseButton.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) { setMicPanelVisible(false); }
+    });
+
+    // Duplicate the existing Delete control inside the microphone popup.
+    // The original editor Delete button remains in its original position.
+    micDeleteButton = new ImageView(this);
+    micDeleteButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    micDeleteButton.setImageResource(R.drawable.delete_off);
+    micDeleteButton.setBackgroundColor(0x00000000);
+    placeMic(micDeleteButton, 0.765f, 0.028f, 0.806f, 0.118f);
+    micDeleteButton.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) {
+        if (delBtn != null) delBtn.performClick();
+        updateDeleteBtn();
+      }
     });
 
     micMeter = new AudioLevelMeter(this);
