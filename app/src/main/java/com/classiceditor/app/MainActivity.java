@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
     volumeSpeakerButton.setVisibility(View.GONE);
     placeMic(volumeSpeakerButton, 0.716f, 0.095f, 0.765f, 0.205f);
     volumeSpeakerButton.setOnClickListener(new View.OnClickListener() {
-      @Override public void onClick(View v) { toggleV1Mute(); }
+      @Override public void onClick(View v) { applySelectedVolume(currentSelectedVolume() > 0.001f ? 0f : 1f); updateVolumePopup(); }
     });
 
     TextView close = new TextView(this);
@@ -143,13 +143,11 @@ public class MainActivity extends Activity {
     volumeSlider = new VolumeSliderView(this);
     // Shorter slider with clear space above the percentage label.
     placeMic(volumeSlider, 0.785f, 0.125f, 0.895f, 0.505f);
-    volumeSlider.setValue(v1Muted ? 0f : v1Volume);
+    volumeSlider.setValue(currentSelectedVolume());
     volumeSlider.setVisibility(View.GONE);
     volumeSlider.setOnVolumeChanged(new VolumeSliderView.Listener() {
       @Override public void onChanged(float value) {
-        v1Volume = value;
-        v1Muted = value <= 0.001f;
-        if (videoView != null) videoView.setVolume(v1Muted ? 0f : v1Volume);
+        applySelectedVolume(value);
         updateVolumePopup();
       }
     });
@@ -165,6 +163,7 @@ public class MainActivity extends Activity {
   }
 
   private void showVolumePopup() {
+    if (!hasTimelineSelection() || !hasAudioVolumeTarget()) return;
     if (volumePanel == null) buildVolumePopup();
     setMicPanelVisible(false);
     volumePanel.setVisibility(View.VISIBLE);
@@ -190,11 +189,48 @@ public class MainActivity extends Activity {
     if (volumePercentText != null) volumePercentText.setVisibility(View.GONE);
   }
 
+  private Project.Clip selectedVolumeClip() {
+    if (selOverlay == null) return null;
+    Project.TrackType type = findTrackOf(selOverlay);
+    if (type == Project.TrackType.AUDIO || (type == Project.TrackType.OVERLAY && !selOverlay.isImage))
+      return selOverlay;
+    return null;
+  }
+  private boolean hasAudioVolumeTarget() {
+    return (sel >= 0 && sel < clips.size()) || selectedVolumeClip() != null;
+  }
+  private float currentSelectedVolume() {
+    Project.Clip clip = selectedVolumeClip();
+    if (clip != null) return Math.max(0f, Math.min(1f, clip.volume));
+    return v1Muted ? 0f : Math.max(0f, Math.min(1f, v1Volume));
+  }
+  private void applySelectedVolume(float value) {
+    float v = Math.max(0f, Math.min(1f, value));
+    Project.Clip clip = selectedVolumeClip();
+    if (clip != null) {
+      clip.volume = v;
+      if (clip.name != null && clip.name.startsWith("Voice") && voicePlayer != null) {
+        try { voicePlayer.setVolume(v, v); } catch (Exception ignored) { }
+      } else if (clip.uri != null && clip.uri.equals(audioUri == null ? "" : audioUri.toString())
+          && musicPlayer != null) {
+        try { musicPlayer.setVolume(v, v); } catch (Exception ignored) { }
+      } else {
+        MediaPlayer player = layerMp.get(tagOf(clip));
+        if (player != null) try { player.setVolume(v, v); } catch (Exception ignored) { }
+      }
+    } else {
+      v1Volume = v;
+      v1Muted = v <= 0.001f;
+      if (videoView != null) videoView.setVolume(v1Muted ? 0f : v1Volume);
+    }
+    saveProject();
+  }
+
   private void updateVolumePopup() {
     if (volumeSpeakerButton != null)
       volumeSpeakerButton.setImageResource(v1Muted ? R.drawable.speaker_off_icon : R.drawable.speaker_icon);
     if (volumePercentText != null)
-      volumePercentText.setText(Math.round((v1Muted ? 0f : v1Volume) * 100f) + "%");
+      volumePercentText.setText(Math.round(currentSelectedVolume() * 100f) + "%");
     if (volumeSlider != null) volumeSlider.setValue(v1Muted ? 0f : v1Volume);
   }
 
@@ -696,6 +732,7 @@ public class MainActivity extends Activity {
           clip.scale = layer.scale;
           clip.rotation = layer.rotation;
           clip.alpha = layer.alpha;
+          clip.volume = layer.volume;
           track.addClip(clip);
         } catch (Exception ignored) { }
       }
@@ -708,6 +745,7 @@ public class MainActivity extends Activity {
       mainRot = saved.mainRot;
       mainFlip = saved.mainFlipH;
       v1Muted = saved.v1Muted;
+      v1Volume = saved.v1Volume;
       durationMs = srcDurs.get(0) > 0 ? srcDurs.get(0) : (int) firstDurationMs;
       cur = 0;
       sel = clips.isEmpty() ? -1 : 0;
@@ -721,7 +759,7 @@ public class MainActivity extends Activity {
       videoView.setClips(clips, srcUris, 0, 0);
       playlistKey = clipsSignature();
       setTimeline(tlTime);
-      videoView.setVolume(v1Muted ? 0f : 1f);
+      videoView.setVolume(v1Muted ? 0f : v1Volume);
       setAspect(aspect);
       for (int i = 0; i < srcUris.size(); i++) loadThumbs(srcUris.get(i), i);
       applyTransforms();
@@ -2740,6 +2778,7 @@ public class MainActivity extends Activity {
         if (musicPlayer.isPlaying()) musicPlayer.pause();
         return;
       }
+      musicPlayer.setVolume(m.volume, m.volume);
       if (!musicPlayer.isPlaying()) {
         musicPlayer.seekTo((int) (off + m.trimInMs));
         musicPlayer.start();
@@ -2823,7 +2862,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPrepared(MediaPlayer mp) {
               mp.setLooping(true);
-              mp.setVolume(0f, 0f);
+              mp.setVolume(k.volume, k.volume);
               layerReadyMap.put(uriTag, true);
               layerMp.put(uriTag, mp);
               if (finalVv != null) finalVv.seekTo(1);
@@ -3427,6 +3466,7 @@ public class MainActivity extends Activity {
     d.totalMs = totalMs();
     d.playheadMs = tlTime;
     d.v1Muted = v1Muted;
+    d.v1Volume = v1Volume;
     d.textPx = textOverlay != null ? textOverlay.getTextSize() : 0.05f * H;
     d.mainOffX = mainOffX;
     d.mainOffY = mainOffY;
@@ -4153,6 +4193,7 @@ public class MainActivity extends Activity {
         return;
       }
       int target = (int) (offset + voicePlayerClip.trimInMs);
+      voicePlayer.setVolume(voicePlayerClip.volume, voicePlayerClip.volume);
       if (!voicePlayer.isPlaying()) {
         voicePlayer.seekTo(Math.max(0, target));
         voicePlayer.start();
