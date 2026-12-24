@@ -3674,6 +3674,8 @@ public class MainActivity extends Activity {
       if (micElapsedText != null) micElapsedText.bringToFront();
       if (micRecordButton != null) micRecordButton.bringToFront();
       if (micStatusText != null) micStatusText.bringToFront();
+      // Ensure the timer icon is the topmost visible control in the popup header.
+      if (micTimerToggle != null) micTimerToggle.bringToFront();
     }
   }
 
@@ -3707,8 +3709,15 @@ public class MainActivity extends Activity {
     micTimerToggle = new ImageView(this);
     micTimerToggle.setScaleType(ImageView.ScaleType.FIT_CENTER);
     micTimerToggle.setImageResource(micTimerEnabled ? R.drawable.mic_timer_on : R.drawable.mic_timer_off);
-    micTimerToggle.setBackgroundColor(0x00000000);
-    placeMic(micTimerToggle, 0.710f, 0.028f, 0.751f, 0.118f);
+    // Keep a visible circular backing so the ON state remains obvious even if
+    // the PNG has transparent padding or is decoded differently on a device.
+    micTimerToggle.setBackground(circleBg(micTimerEnabled ? 0xFF3867F5 : 0xFF555555));
+    int timerPad = Math.max(2, dpx(3));
+    micTimerToggle.setPadding(timerPad, timerPad, timerPad, timerPad);
+    micTimerToggle.setContentDescription("Microphone timer on/off");
+    if (android.os.Build.VERSION.SDK_INT >= 21) micTimerToggle.setElevation(dpx(12));
+    // Place it clearly beside Delete at the top of the mic popup.
+    placeMic(micTimerToggle, 0.825f, 0.028f, 0.895f, 0.128f);
     micTimerToggle.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) {
         micTimerEnabled = !micTimerEnabled;
@@ -3802,7 +3811,11 @@ public class MainActivity extends Activity {
   }
 
   private void refreshMicPanel() {
-    if (micTimerToggle != null) micTimerToggle.setImageResource(micTimerEnabled ? R.drawable.mic_timer_on : R.drawable.mic_timer_off);
+    if (micTimerToggle != null) {
+      micTimerToggle.setImageResource(micTimerEnabled ? R.drawable.mic_timer_on : R.drawable.mic_timer_off);
+      micTimerToggle.setBackground(circleBg(micTimerEnabled ? 0xFF3867F5 : 0xFF555555));
+      micTimerToggle.setVisibility(micPanel != null && micPanel.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+    }
     if (micRecordButton != null) micRecordButton.setImageResource(
         micRecording ? R.drawable.mic_stop_button : R.drawable.mic_record_button);
     if (micCountdownText != null && !micCountdownRunning) micCountdownText.setText(micRecording ? "REC" : (micTimerEnabled ? "3" : "●"));
