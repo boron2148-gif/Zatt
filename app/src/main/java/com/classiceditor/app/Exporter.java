@@ -137,7 +137,7 @@ public class Exporter {
 
         // awaaz: tabhi rakho jab V1 me use hone wali saari videos me awaaz ho
         note = "";
-        boolean keepAudio = !p.v1Muted;          // V1 mute ho to video ki apni awaaz nahi jaati
+        boolean keepAudio = !p.v1Muted && p.v1Volume > 0.001f;          // V1 mute ho to video ki apni awaaz nahi jaati
         boolean[] checked = new boolean[p.sources.size()];
         for (ProjectData.VClip c : p.clips) {
             // Still images have no audio track; do not let them disable V1 audio.
