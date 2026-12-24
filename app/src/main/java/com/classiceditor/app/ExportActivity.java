@@ -40,9 +40,9 @@ public class ExportActivity extends Activity {
     private static final int[] RES_HEIGHTS = {2160, 1440, 1080, 720, 480};
     private static final int MIN_MBPS = 1, MAX_MBPS = 60;
 
-    private int resIndex = 0;      // 4K
-    private int fpsIndex = 0;      // 60
-    private int mbps = 10;
+    private int resIndex = 2;      // Fast default: 1080p
+    private int fpsIndex = 1;      // Fast default: 30 FPS
+    private int mbps = 8;
     private long totalMs = 0;
     private int listOffset = 0;
     private final ArrayList<File> exported = new ArrayList<File>();
