@@ -3666,7 +3666,16 @@ public class MainActivity extends Activity {
   }
 
   private void buildMicRecorderPanel() {
-    micTimerEnabled = getPreferences(MODE_PRIVATE).getBoolean("mic_timer_enabled", true);
+    android.content.SharedPreferences micPrefs = getPreferences(MODE_PRIVATE);
+    // One-time migration: show the supplied blue Timer ON PNG after this UI update,
+    // even if an older app version had previously saved Timer OFF.
+    if (!micPrefs.getBoolean("mic_timer_png_migration_v1", false)) {
+      micPrefs.edit()
+          .putBoolean("mic_timer_enabled", true)
+          .putBoolean("mic_timer_png_migration_v1", true)
+          .apply();
+    }
+    micTimerEnabled = micPrefs.getBoolean("mic_timer_enabled", true);
     android.graphics.drawable.GradientDrawable panelBg = new android.graphics.drawable.GradientDrawable();
     panelBg.setColor(0xFF050505);
     panelBg.setCornerRadius(0.035f * H);
