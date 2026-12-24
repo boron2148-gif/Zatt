@@ -31,6 +31,7 @@ public class ButtonStrip extends View {
     private boolean moved = false;
     private int pressed = -1;
     private final boolean[] buttonVisible = new boolean[COUNT];
+    private final boolean[] buttonActive = new boolean[COUNT];
 
     public ButtonStrip(Context c, Listener l, Bitmap[] icons) {
         super(c);
@@ -54,6 +55,12 @@ public class ButtonStrip extends View {
         invalidate();
     }
 
+    public void setButtonActive(int index, boolean active) {
+        if (index < 0 || index >= COUNT || buttonActive[index] == active) return;
+        buttonActive[index] = active;
+        invalidate();
+    }
+
     private int indexAt(float y) {
         int i = (int) ((y + scroll) / cellH());
         return (i < 0 || i >= COUNT || !buttonVisible[i]) ? -1 : i;
@@ -68,6 +75,15 @@ public class ButtonStrip extends View {
         for (int i = 0; i < COUNT; i++) {
             float top = i * ch - scroll;
             if (top + ch < 0 || top > getHeight() || !buttonVisible[i]) continue;
+            if (buttonActive[i]) {
+                sp.setStyle(Paint.Style.FILL);
+                sp.setColor(0x44FFFFFF);
+                c.drawRoundRect(new RectF(3f, top + 3f, w - 3f, top + ch - 3f), 9f, 9f, sp);
+                sp.setStyle(Paint.Style.STROKE);
+                sp.setStrokeWidth(Math.max(1.5f, w * 0.035f));
+                sp.setColor(0xCCFFFFFF);
+                c.drawRoundRect(new RectF(3f, top + 3f, w - 3f, top + ch - 3f), 9f, 9f, sp);
+            }
             if (i == pressed) {
                 sp.setStyle(Paint.Style.FILL);
                 sp.setColor(0x44FFFFFF);
@@ -80,7 +96,9 @@ public class ButtonStrip extends View {
                 float sz = Math.min(w, ch) * 0.62f;
                 RectF dst = new RectF(w / 2f - sz / 2f, top + ch / 2f - sz / 2f,
                         w / 2f + sz / 2f, top + ch / 2f + sz / 2f);
-                c.drawBitmap(ib, null, dst, null);
+                Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                if (i == 4 && !buttonActive[i]) iconPaint.setAlpha(105);
+                c.drawBitmap(ib, null, dst, iconPaint);
             } else {
                 c.drawText(String.valueOf(i + 1), w / 2f, top + ch / 2f + sp.getTextSize() * 0.35f, sp);
             }
