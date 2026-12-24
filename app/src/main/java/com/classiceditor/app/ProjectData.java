@@ -47,6 +47,7 @@ public class ProjectData {
         public float offX, offY, scale = 1f;   // offX/offY canvas ke pixel me
         public float rotation;                 // layer rotation in degrees
         public float alpha = 1f;                // opacity 0..1
+        public float volume = 1f;              // audio volume 0..1
 
         public long endMs() {
             return startMs + durationMs;
@@ -57,6 +58,7 @@ public class ProjectData {
     public float mainRot;                      // V1 ka rotation (degree)
     public boolean mainFlipH;                  // V1 left-right ulta
     public boolean v1Muted;                    // V1 ki awaaz band hai
+    public float v1Volume = 1f;
     public float textPx;                       // preview me text ka size (pixel)
     public int canvasW, canvasH;               // preview canvas ka size (offX/offY isi ke hisaab se)
     public float mainOffX, mainOffY, mainScale = 1f;
@@ -118,6 +120,7 @@ public class ProjectData {
             p.canvasH = o.optInt("canvasH", 0);
             p.textPx = (float) o.optDouble("textPx", 0);
             p.v1Muted = o.optBoolean("v1Muted", false);
+            p.v1Volume = (float) o.optDouble("v1Volume", p.v1Muted ? 0 : 1);
             p.mainRot = (float) o.optDouble("mainRot", 0);
             p.mainFlipH = o.optBoolean("mainFlipH", false);
             p.mainOffX = (float) o.optDouble("mainOffX", 0);
@@ -177,6 +180,7 @@ public class ProjectData {
                         l.scale = (float) ko.optDouble("scale", 1);
                         l.rotation = (float) ko.optDouble("rotation", 0);
                         l.alpha = (float) ko.optDouble("alpha", 1);
+                        l.volume = (float) ko.optDouble("volume", 1);
                         p.layers.add(l);
                     }
                 }
