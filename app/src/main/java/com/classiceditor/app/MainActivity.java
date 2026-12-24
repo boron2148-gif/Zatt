@@ -1837,7 +1837,8 @@ public class MainActivity extends Activity {
   private ImageView trimModeButton, trimIdleButton;
   private View trimPlateBackground, trimLeftButton, trimRightButton, splitButton, freezeButton;
   private boolean trimPlateOpen = false;
-  private View micPanel, micRecordButton, micCloseButton;
+  private View micPanel, micCloseButton;
+  private ImageView micRecordButton;
   private ImageView micTimerToggle;
   private TextView micCountdownText, micElapsedText, micStatusText;
   private AudioLevelMeter micMeter;
@@ -3723,8 +3724,10 @@ public class MainActivity extends Activity {
     micElapsedText.setGravity(Gravity.CENTER);
     placeMic(micElapsedText, 0.795f, 0.445f, 0.862f, 0.515f);
 
-    micRecordButton = new View(this);
-    micRecordButton.setBackground(recordButtonBg(false));
+    micRecordButton = new ImageView(this);
+    micRecordButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    micRecordButton.setBackgroundColor(0x00000000);
+    micRecordButton.setImageResource(R.drawable.mic_record_button);
     placeMic(micRecordButton, 0.875f, 0.380f, 0.944f, 0.525f);
     micRecordButton.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) { onMicRecordPressed(); }
@@ -3765,7 +3768,8 @@ public class MainActivity extends Activity {
 
   private void refreshMicPanel() {
     if (micTimerToggle != null) micTimerToggle.setImageResource(micTimerEnabled ? R.drawable.mic_timer_on : R.drawable.mic_timer_off);
-    if (micRecordButton != null) micRecordButton.setBackground(recordButtonBg(micRecording));
+    if (micRecordButton != null) micRecordButton.setImageResource(
+        micRecording ? R.drawable.mic_stop_button : R.drawable.mic_record_button);
     if (micCountdownText != null && !micCountdownRunning) micCountdownText.setText(micRecording ? "REC" : (micTimerEnabled ? "3" : "●"));
     if (micStatusText != null) {
       micStatusText.setText(micRecording ? "● Recording" : (micTimerEnabled ? "Timer ON • Ready" : "Timer OFF • Ready"));
