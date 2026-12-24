@@ -139,6 +139,9 @@ public class MainActivity extends Activity {
   private ProjectData restoreData;
   private MediaPlayer musicPlayer;
   private boolean musicReady = false;
+  private MediaPlayer voicePlayer;
+  private boolean voiceReady = false;
+  private Project.Clip voicePlayerClip;
   private int W, H;
 
   private final ArrayList<int[]> clips = new ArrayList<int[]>();
@@ -203,6 +206,10 @@ public class MainActivity extends Activity {
     if (musicPlayer != null) {
       musicPlayer.release();
       musicPlayer = null;
+    }
+    if (voicePlayer != null) {
+      voicePlayer.release();
+      voicePlayer = null;
     }
     handler.removeCallbacks(ticker);
     micHandler.removeCallbacksAndMessages(null);
@@ -2248,6 +2255,7 @@ public class MainActivity extends Activity {
     }
 
     syncMusic(videoView.isPlaying());
+    syncVoicePlayback(videoView.isPlaying());
     syncV1ImagePreview();
     updateOverlays();
     timeText.setText(fmt(tlTime));
@@ -3915,9 +3923,71 @@ public class MainActivity extends Activity {
       micTimelineClip.uri = uri.toString();
       micTimelineClip = null;
     }
+    // Prepare the recorded voice separately from the optional background-music player.
+    if (voicePlayer != null) {
+      try { voicePlayer.release(); } catch (Exception ignored) { }
+      voicePlayer = null;
+    }
+    voiceReady = false;
+    voicePlayerClip = null;
+    try {
+      final Project.Clip recordedClip = latestVoiceClip();
+      if (recordedClip != null) {
+        voicePlayer = new MediaPlayer();
+        voicePlayer.setDataSource(this, uri);
+        voicePlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+          @Override public void onPrepared(MediaPlayer mp) {
+            voicePlayerClip = recordedClip;
+            voiceReady = true;
+          }
+        });
+        voicePlayer.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+          @Override public boolean onError(MediaPlayer mp, int what, int extra) {
+            voiceReady = false;
+            return true;
+          }
+        });
+        voicePlayer.prepareAsync();
+      }
+    } catch (Exception e) {
+      if (voicePlayer != null) {
+        try { voicePlayer.release(); } catch (Exception ignored) { }
+        voicePlayer = null;
+      }
+      voiceReady = false;
+    }
     if (tv != null) tv.invalidate();
     saveProject();
     toast("Voice layer added to the timeline.");
+  }
+
+  private Project.Clip latestVoiceClip() {
+    Project.Track track = project.getTrack(Project.TrackType.AUDIO);
+    if (track == null) return null;
+    for (int i = track.clips.size() - 1; i >= 0; i--) {
+      Project.Clip clip = track.clips.get(i);
+      if (clip.name != null && clip.name.startsWith("Voice")) return clip;
+    }
+    return null;
+  }
+
+  private void syncVoicePlayback(boolean playing) {
+    if (voicePlayer == null || !voiceReady || voicePlayerClip == null) return;
+    try {
+      long offset = tlTime - voicePlayerClip.startMs;
+      boolean inside = offset >= 0 && offset < voicePlayerClip.durationMs;
+      if (micRecording || !playing || !inside) {
+        if (voicePlayer.isPlaying()) voicePlayer.pause();
+        return;
+      }
+      int target = (int) (offset + voicePlayerClip.trimInMs);
+      if (!voicePlayer.isPlaying()) {
+        voicePlayer.seekTo(Math.max(0, target));
+        voicePlayer.start();
+      } else if (Math.abs(voicePlayer.getCurrentPosition() - target) > 250) {
+        voicePlayer.seekTo(Math.max(0, target));
+      }
+    } catch (IllegalStateException ignored) { }
   }
 
   private void stopMicRecording() {
