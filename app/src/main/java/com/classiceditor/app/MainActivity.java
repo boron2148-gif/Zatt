@@ -227,11 +227,13 @@ public class MainActivity extends Activity {
   }
 
   private void updateVolumePopup() {
+    // The popup speaker belongs to the currently selected clip, not global V1 mute.
     if (volumeSpeakerButton != null)
-      volumeSpeakerButton.setImageResource(v1Muted ? R.drawable.speaker_off_icon : R.drawable.speaker_icon);
+      volumeSpeakerButton.setImageResource(currentSelectedVolume() <= 0.001f
+          ? R.drawable.speaker_off_icon : R.drawable.speaker_icon);
     if (volumePercentText != null)
       volumePercentText.setText(Math.round(currentSelectedVolume() * 100f) + "%");
-    if (volumeSlider != null) volumeSlider.setValue(v1Muted ? 0f : v1Volume);
+    if (volumeSlider != null) volumeSlider.setValue(currentSelectedVolume());
   }
 
   private static class VolumeSliderView extends View {
@@ -1468,7 +1470,8 @@ public class MainActivity extends Activity {
       }
 
       if (!clips.isEmpty()) {
-        Bitmap sb = speakerBitmap(v1Muted);
+        // Reflect the selected clip's mute state; each layer keeps its own volume.
+        Bitmap sb = speakerBitmap(currentSelectedVolume() <= 0.001f);
         if (sb != null) {
           RectF sr = spkRect();
           boolean layerSelected = selOverlay != null || sel >= 0;
