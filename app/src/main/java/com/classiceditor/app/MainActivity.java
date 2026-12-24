@@ -134,13 +134,15 @@ public class MainActivity extends Activity {
     close.setGravity(Gravity.CENTER);
     close.setVisibility(View.GONE);
     close.setBackground(circleBg(0xFF777777));
-    placeMic(close, 0.955f, 0.035f, 0.987f, 0.115f);
+    placeMic(close, 0.935f, 0.025f, 0.985f, 0.125f);
+    if (android.os.Build.VERSION.SDK_INT >= 21) close.setElevation(dpx(16));
     close.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) { hideVolumePopup(); }
     });
 
     volumeSlider = new VolumeSliderView(this);
-    placeMic(volumeSlider, 0.785f, 0.140f, 0.895f, 0.535f);
+    // Shorter slider with clear space above the percentage label.
+    placeMic(volumeSlider, 0.785f, 0.175f, 0.895f, 0.445f);
     volumeSlider.setValue(v1Muted ? 0f : v1Volume);
     volumeSlider.setVisibility(View.GONE);
     volumeSlider.setOnVolumeChanged(new VolumeSliderView.Listener() {
@@ -174,6 +176,9 @@ public class MainActivity extends Activity {
     volumeSpeakerButton.bringToFront();
     volumeSlider.bringToFront();
     volumePercentText.bringToFront();
+    // The popup background was added after this control; raise Close last so it
+    // cannot be covered by the panel and remains easy to tap.
+    volumeCloseButton.bringToFront();
     updateVolumePopup();
   }
 
