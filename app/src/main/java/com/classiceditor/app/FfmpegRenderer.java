@@ -40,23 +40,25 @@ final class FfmpegRenderer {
 
     static boolean canRender(ProjectData p) {
         if (p == null || p.clips.isEmpty()) return false;
-        // A plain V1-only project is faster through Media3 Transformer: it uses
-        // Android's hardware decoder/encoder and the GL video pipeline, avoiding
-        // FFmpeg's CPU filter graph. Keep FFmpeg for projects needing mixed tracks
-        // or per-layer audio processing so their existing behavior is preserved.
-        if (p.layers.isEmpty() && !p.v1Muted && Math.abs(p.v1Volume - 1f) < 0.001f) {
-            return false;
-        }
-        // Text/effect layers continue through the existing Media3 renderer until
-        // their bitmap/effect equivalents are generated for the FFmpeg graph.
+
+        // POCO X6 Pro (Dimensity 8300-Ultra / Mali-G615 MC6) benefits from
+        // Media3 Transformer's OpenGL composition path plus Android MediaCodec.
+        // Use that path for V1, image overlays and normal-volume music tracks.
+        // Keep FFmpeg only where its per-track volume graph is required.
+        if (!p.v1Muted && Math.abs(p.v1Volume - 1f) >= 0.001f) return true;
+
         for (ProjectData.Layer l : p.layers) {
-            // Video overlays are rendered by Media3's OverlayEffect (OpenGL ES)
-            // instead of FFmpeg's CPU filter graph. This avoids doing the
-            // per-frame overlay blend on the FFmpeg software filter pipeline.
             if ("TEXT".equals(l.type) || "EFFECT".equals(l.type)
-                    || ("OVERLAY".equals(l.type) && !l.isImage)) return false;
+                    || ("OVERLAY".equals(l.type) && !l.isImage)) {
+                return false; // Media3 handles these through its GL composition path.
+            }
+            if ("AUDIO".equals(l.type) && Math.abs(l.volume - 1f) >= 0.001f) {
+                return true; // Preserve FFmpeg's per-track volume behavior.
+            }
         }
-        return true;
+        // Media3 handles image overlays and audio sequencing/mixing; its GL path
+        // avoids FFmpeg's CPU-side scale/overlay filter graph for these projects.
+        return false;
     }
 
     static void start(final Context context, final ProjectData project,
