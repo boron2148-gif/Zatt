@@ -142,7 +142,7 @@ public class MainActivity extends Activity {
 
     volumeSlider = new VolumeSliderView(this);
     // Shorter slider with clear space above the percentage label.
-    placeMic(volumeSlider, 0.785f, 0.175f, 0.895f, 0.445f);
+    placeMic(volumeSlider, 0.785f, 0.125f, 0.895f, 0.505f);
     volumeSlider.setValue(v1Muted ? 0f : v1Volume);
     volumeSlider.setVisibility(View.GONE);
     volumeSlider.setOnVolumeChanged(new VolumeSliderView.Listener() {
@@ -216,7 +216,8 @@ public class MainActivity extends Activity {
       float knobY = bottom - value * (bottom - top);
       paint.setColor(0xFF00BFA5);
       canvas.drawLine(cx, knobY, cx, bottom, paint);
-      canvas.drawCircle(cx, knobY, Math.max(12f, getWidth() * 0.17f), paint);
+      // Smaller thumb only; keep the slider track comfortably tall.
+      canvas.drawCircle(cx, knobY, Math.max(7f, getWidth() * 0.105f), paint);
     }
     @Override public boolean onTouchEvent(android.view.MotionEvent e) {
       if (e.getAction() == android.view.MotionEvent.ACTION_DOWN ||
@@ -1606,6 +1607,8 @@ public class MainActivity extends Activity {
       sel = newSel;
       selOverlay = null;
       updateTrimToolState();
+      updateVolumeToolState();
+      if (!hasTimelineSelection()) hideVolumePopup();
       if (previewOverlay != null) previewOverlay.invalidate();
     }
 
