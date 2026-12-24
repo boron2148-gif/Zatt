@@ -33,6 +33,7 @@ public class Project {
     public float scale = 1f;
     public float rotation = 0f;
     public float alpha = 1f;
+    public float volume = 1f;
 
     public Clip(String name, String uri, long startMs, long durationMs) {
       this.name = name;
