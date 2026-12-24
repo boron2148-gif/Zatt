@@ -40,6 +40,13 @@ final class FfmpegRenderer {
 
     static boolean canRender(ProjectData p) {
         if (p == null || p.clips.isEmpty()) return false;
+        // A plain V1-only project is faster through Media3 Transformer: it uses
+        // Android's hardware decoder/encoder and the GL video pipeline, avoiding
+        // FFmpeg's CPU filter graph. Keep FFmpeg for projects needing mixed tracks
+        // or per-layer audio processing so their existing behavior is preserved.
+        if (p.layers.isEmpty() && !p.v1Muted && Math.abs(p.v1Volume - 1f) < 0.001f) {
+            return false;
+        }
         // Text/effect layers continue through the existing Media3 renderer until
         // their bitmap/effect equivalents are generated for the FFmpeg graph.
         for (ProjectData.Layer l : p.layers) {
