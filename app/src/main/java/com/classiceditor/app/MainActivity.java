@@ -1646,7 +1646,8 @@ public class MainActivity extends Activity {
       selOverlay = null;
       updateTrimToolState();
       updateVolumeToolState();
-      if (!hasTimelineSelection()) hideVolumePopup();
+      if (!hasAudioVolumeTarget()) hideVolumePopup();
+      else if (volumePanel != null && volumePanel.getVisibility() == View.VISIBLE) updateVolumePopup();
       if (previewOverlay != null) previewOverlay.invalidate();
     }
 
@@ -2282,8 +2283,8 @@ public class MainActivity extends Activity {
       return;
     }
     if (index == 4) {          // button 5 = Volume
-      if (!hasTimelineSelection()) {
-        toast("Select a clip or layer first.");
+      if (!hasAudioVolumeTarget()) {
+        toast("Select an audio or video clip first.");
         return;
       }
       showVolumePopup();
@@ -2399,7 +2400,7 @@ public class MainActivity extends Activity {
   private void updateVolumeToolState() {
     if (leftToolStrip == null) return;
     leftToolStrip.setButtonVisible(4, true);
-    leftToolStrip.setButtonActive(4, hasTimelineSelection());
+    leftToolStrip.setButtonActive(4, hasAudioVolumeTarget());
   }
 
   private void updatePlayIcon() {
@@ -4217,7 +4218,9 @@ public class MainActivity extends Activity {
       if (musicPlayer != null) {
         try {
           if (musicPlayer.isPlaying()) musicPlayer.pause();
-          musicPlayer.setVolume(1f, 1f);
+          Project.Clip activeMusic = musicClip();
+          float restoreMusicVolume = activeMusic == null ? 1f : activeMusic.volume;
+          musicPlayer.setVolume(restoreMusicVolume, restoreMusicVolume);
         } catch (Exception ignored) { }
       }
       if (videoView != null) videoView.setVolume(micPreviousV1Muted ? 0f : 1f);
