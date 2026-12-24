@@ -512,6 +512,7 @@ public class MainActivity extends Activity {
     stripIcons[1] = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.rotate_icon);
     stripIcons[2] = makeOpacityIcon();
     stripIcons[3] = makeDuplicateIcon();
+    stripIcons[4] = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.speaker_icon);
     leftToolStrip = new ButtonStrip(this, new ButtonStrip.Listener() {
       @Override
       public void onButton(int index) {
@@ -520,6 +521,8 @@ public class MainActivity extends Activity {
     }, stripIcons);
     leftToolStrip.setButtonVisible(2, false);
     leftToolStrip.setButtonVisible(3, false);
+    leftToolStrip.setButtonVisible(4, true);
+    updateVolumeToolState();
     place(leftToolStrip, 0.1495f, 0.052f, 0.2055f, 0.602f);
     findViewById(R.id.btnUndo).setOnClickListener(new View.OnClickListener() {
       @Override
@@ -2228,8 +2231,16 @@ public class MainActivity extends Activity {
       openOpacityPanel();
       return;
     }
-    if (index == 3) {          // button 4 = Duplicate
+    if (index == 3) {          // button 4 = Duplicate / Copy
       duplicateSelectedLayer();
+      return;
+    }
+    if (index == 4) {          // button 5 = Volume
+      if (!hasTimelineSelection()) {
+        toast("Select a clip or layer first.");
+        return;
+      }
+      showVolumePopup();
       return;
     }
     toast("Button " + (index + 1) + " (not assigned yet)");
@@ -2339,6 +2350,12 @@ public class MainActivity extends Activity {
     toast("Layer deleted.");
   }
 
+  private void updateVolumeToolState() {
+    if (leftToolStrip == null) return;
+    leftToolStrip.setButtonVisible(4, true);
+    leftToolStrip.setButtonActive(4, hasTimelineSelection());
+  }
+
   private void updatePlayIcon() {
     if (playIcon == null || videoView == null) return;
     boolean pl = videoView.isPlaying();
@@ -2352,6 +2369,7 @@ public class MainActivity extends Activity {
     updateLayerToolVisibility();
     updateTrimToolState();
     updateDeleteBtn();
+    updateVolumeToolState();
     updatePlayIcon();
     if (videoView == null || clips.isEmpty()) return;
     if ((++histTick & 3) == 0) commitHistory();
