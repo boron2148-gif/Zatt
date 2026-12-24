@@ -145,7 +145,7 @@ final class FfmpegRenderer {
                 filters.append("[").append(videoIndex).append(":a]")
                         .append("atrim=duration=").append(sec(duration))
                         .append(",aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo")
-                        .append(",asetpts=PTS-STARTPTS").append(a).append(";");
+                        .append(",asetpts=PTS-STARTPTS,volume=").append(String.format(Locale.US, "%.4f", p.v1Volume)).append(a).append(";");
                 audioParts.add(a);
             } else {
                 String silent = new File(work, "silence_" + clipNo + ".wav").getAbsolutePath();
@@ -234,7 +234,8 @@ final class FfmpegRenderer {
             filters.append("[").append(audioInput).append(":a]")
                     .append("atrim=duration=").append(sec(duration))
                     .append(",aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo")
-                    .append(",asetpts=PTS-STARTPTS,adelay=").append(delay).append("|").append(delay)
+                    .append(",asetpts=PTS-STARTPTS,volume=").append(String.format(Locale.US, "%.4f", layer.volume))
+                    .append(",adelay=").append(delay).append("|").append(delay)
                     .append(a).append(";");
             music.add(a);
             audioNo++;
