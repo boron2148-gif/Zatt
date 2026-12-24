@@ -1420,14 +1420,18 @@ public class MainActivity extends Activity {
         drawRowLabel(c, vx0, 0, null);
       }
 
-      if (!clips.isEmpty() && selOverlay == null && sel < 0) {
+      if (!clips.isEmpty()) {
         Bitmap sb = speakerBitmap(v1Muted);
         if (sb != null) {
           RectF sr = spkRect();
+          boolean layerSelected = selOverlay != null || sel >= 0;
           p.setStyle(Paint.Style.FILL);
-          p.setColor(0x88000000);
-          c.drawCircle(sr.centerX(), sr.centerY(), sr.width() * 0.72f, p);
-          c.drawBitmap(sb, null, sr, null);
+          p.setColor(layerSelected ? 0xAA20242B : 0xCC111111);
+          c.drawCircle(sr.centerX(), sr.centerY(), sr.width() * 0.78f, p);
+          Paint speakerPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+          // Dark/inactive until a timeline clip or layer is selected.
+          speakerPaint.setAlpha(layerSelected ? 255 : 105);
+          c.drawBitmap(sb, null, sr, speakerPaint);
         }
       }
 
@@ -1610,7 +1614,7 @@ public class MainActivity extends Activity {
       float y = e.getY();
 
       if (a == MotionEvent.ACTION_DOWN) {
-        if (!clips.isEmpty() && selOverlay == null && sel < 0) {
+        if (!clips.isEmpty()) {
           RectF sr = spkRect();
           if (x >= sr.left - 0.01f * W && x <= sr.right + 0.01f * W
               && y >= sr.top - 0.01f * H && y <= sr.bottom + 0.01f * H) {
