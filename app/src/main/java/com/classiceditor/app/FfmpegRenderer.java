@@ -278,6 +278,13 @@ final class FfmpegRenderer {
         return method.invoke(null, command);
     }
 
+    static void cancel() {
+        try {
+            Class<?> api = Class.forName("com.arthenica.ffmpegkit.FFmpegKit");
+            api.getMethod("cancel").invoke(null);
+        } catch (Exception ignored) { }
+    }
+
     private static String localPath(Context ctx, String uriText, File work) throws Exception {
         Uri uri = Uri.parse(uriText);
         if ("file".equalsIgnoreCase(uri.getScheme())) {
