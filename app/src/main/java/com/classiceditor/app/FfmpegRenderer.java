@@ -41,24 +41,13 @@ final class FfmpegRenderer {
     static boolean canRender(ProjectData p) {
         if (p == null || p.clips.isEmpty()) return false;
 
-        // POCO X6 Pro (Dimensity 8300-Ultra / Mali-G615 MC6) benefits from
-        // Media3 Transformer's OpenGL composition path plus Android MediaCodec.
-        // Use that path for V1, image overlays and normal-volume music tracks.
-        // Keep FFmpeg only where its per-track volume graph is required.
-        if (!p.v1Muted && Math.abs(p.v1Volume - 1f) >= 0.001f) return true;
-
+        // FFmpeg is the only export engine. Refuse unsupported text/effect
+        // layers explicitly rather than silently switching to another renderer.
         for (ProjectData.Layer l : p.layers) {
             if ("TEXT".equals(l.type) || "EFFECT".equals(l.type)
-                    || ("OVERLAY".equals(l.type) && !l.isImage)) {
-                return false; // Media3 handles these through its GL composition path.
-            }
-            if ("AUDIO".equals(l.type) && Math.abs(l.volume - 1f) >= 0.001f) {
-                return true; // Preserve FFmpeg's per-track volume behavior.
-            }
+                    || ("OVERLAY".equals(l.type) && !l.isImage)) return false;
         }
-        // Media3 handles image overlays and audio sequencing/mixing; its GL path
-        // avoids FFmpeg's CPU-side scale/overlay filter graph for these projects.
-        return false;
+        return true;
     }
 
     static void start(final Context context, final ProjectData project,
@@ -91,7 +80,7 @@ final class FfmpegRenderer {
                     if (output.exists()) output.delete();
                     String message = e.getMessage();
                     final String error = message == null || message.length() == 0
-                            ? "FFmpeg export failed. Please try the Media3 export path." : message;
+                            ? "FFmpeg export failed. Check the FFmpeg log and input media." : message;
                     MAIN.post(new Runnable() { @Override public void run() { callback.onError(error); } });
                 } finally {
                     deleteTree(work);
