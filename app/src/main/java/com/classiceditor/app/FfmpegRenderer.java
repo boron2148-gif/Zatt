@@ -136,10 +136,28 @@ final class FfmpegRenderer {
                         .append(":ow=rotw(iw):oh=roth(ih):c=black");
             }
             if (p.mainFlipH) filters.append(",hflip");
-            filters.append(",scale=").append(w).append(":").append(h)
-                    .append(":force_original_aspect_ratio=decrease,")
-                    .append("pad=").append(w).append(":").append(h).append(":(ow-iw)/2:(oh-ih)/2,")
-                    .append("fps=").append(fps).append(",format=yuv420p,")
+            float mainScale = Math.max(0.25f, Math.min(3.5f, p.mainScale));
+            int scaledW = Math.max(2, ((int) Math.round(w * mainScale) / 2) * 2);
+            int scaledH = Math.max(2, ((int) Math.round(h * mainScale) / 2) * 2);
+            float canvasW = p.canvasW > 0 ? p.canvasW : w;
+            float offsetX = p.mainOffX * (w / canvasW);
+            float offsetY = p.mainOffY * (w / canvasW);
+            filters.append(",scale=").append(scaledW).append(":").append(scaledH)
+                    .append(":force_original_aspect_ratio=decrease,");
+            if (mainScale < 0.999f) {
+                filters.append("pad=").append(w).append(":").append(h)
+                        .append(":max(0\\,(ow-iw)/2+").append(String.format(Locale.US, "%.2f", offsetX))
+                        .append("):max(0\\,(oh-ih)/2-").append(String.format(Locale.US, "%.2f", offsetY)).append("),");
+            } else if (mainScale > 1.001f) {
+                filters.append("crop=").append(w).append(":").append(h)
+                        .append(":max(0\\,(iw-ow)/2-").append(String.format(Locale.US, "%.2f", offsetX))
+                        .append("):max(0\\,(ih-oh)/2+").append(String.format(Locale.US, "%.2f", offsetY)).append("),");
+            } else {
+                filters.append("pad=").append(w).append(":").append(h)
+                        .append(":max(0\\,(ow-iw)/2+").append(String.format(Locale.US, "%.2f", offsetX))
+                        .append("):max(0\\,(oh-ih)/2-").append(String.format(Locale.US, "%.2f", offsetY)).append("),");
+            }
+            filters.append("fps=").append(fps).append(",format=yuv420p,")
                     .append("setpts=PTS-STARTPTS").append(v).append(";");
             videoParts.add(v);
 
