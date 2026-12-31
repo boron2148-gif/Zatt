@@ -44,8 +44,9 @@ final class FfmpegRenderer {
         // FFmpeg is the only export engine. Refuse unsupported text/effect
         // layers explicitly rather than silently switching to another renderer.
         for (ProjectData.Layer l : p.layers) {
-            if ("TEXT".equals(l.type) || "EFFECT".equals(l.type)
-                    || ("OVERLAY".equals(l.type) && !l.isImage)) return false;
+            // Text/effect rendering is not implemented yet. Image and video
+            // overlays are handled by the FFmpeg video input pipeline below.
+            if ("TEXT".equals(l.type) || "EFFECT".equals(l.type)) return false;
         }
         return true;
     }
@@ -67,9 +68,14 @@ final class FfmpegRenderer {
                     if (value != 0 || !output.exists() || output.length() < 1024L) {
                         String logs = "";
                         try {
-                            Object log = session.getClass().getMethod("getFailStackTrace").invoke(session);
+                            Object log = session.getClass().getMethod("getAllLogsAsString").invoke(session);
                             if (log != null) logs = String.valueOf(log);
-                        } catch (Exception ignored) { }
+                        } catch (Exception ignored) {
+                            try {
+                                Object log = session.getClass().getMethod("getFailStackTrace").invoke(session);
+                                if (log != null) logs = String.valueOf(log);
+                            } catch (Exception ignoredAgain) { }
+                        }
                         throw new IllegalStateException("FFmpeg render failed (code " + value + "). " + logs);
                     }
                     MAIN.post(new Runnable() { @Override public void run() {
@@ -146,11 +152,10 @@ final class FfmpegRenderer {
                         .append(",asetpts=PTS-STARTPTS,volume=").append(String.format(Locale.US, "%.4f", p.v1Muted ? 0f : Math.max(0f, Math.min(1f, p.v1Volume)))).append(a).append(";");
                 audioParts.add(a);
             } else {
-                String silent = new File(work, "silence_" + clipNo + ".wav").getAbsolutePath();
-                // lavfi input is appended after media inputs; a short silent PCM file is generated below.
-                File silence = new File(silent);
-                createSilenceWave(silence, duration);
-                addInput(inputArgs, inputs, silent, "");
+                // Generate silence inside FFmpeg instead of writing large WAV files.
+                addInput(inputArgs, inputs,
+                        "anullsrc=channel_layout=stereo:sample_rate=48000",
+                        "-f lavfi -t " + sec(duration) + " ");
                 int silenceIndex = index++;
                 String a = "[a" + clipNo + "]";
                 filters.append("[").append(silenceIndex).append(":a]")
@@ -334,32 +339,6 @@ final class FfmpegRenderer {
         }
     }
 
-    private static void createSilenceWave(File file, long durationMs) throws Exception {
-        int sampleRate = 44100;
-        long samples = Math.max(1L, sampleRate * durationMs / 1000L);
-        long dataBytes = samples * 2L * 2L;
-        java.io.DataOutputStream d = new java.io.DataOutputStream(new java.io.FileOutputStream(file));
-        try {
-            d.writeBytes("RIFF"); writeLeInt(d, (int) (36L + dataBytes));
-            d.writeBytes("WAVE"); d.writeBytes("fmt "); writeLeInt(d, 16);
-            writeLeShort(d, 1); writeLeShort(d, 2); writeLeInt(d, sampleRate);
-            writeLeInt(d, sampleRate * 4); writeLeShort(d, 4); writeLeShort(d, 16);
-            d.writeBytes("data"); writeLeInt(d, (int) dataBytes);
-            byte[] zeros = new byte[8192];
-            long left = dataBytes;
-            while (left > 0) {
-                int n = (int) Math.min(left, zeros.length);
-                d.write(zeros, 0, n); left -= n;
-            }
-        } finally { d.close(); }
-    }
-
-    private static void writeLeInt(java.io.DataOutputStream d, int v) throws Exception {
-        d.write(v & 255); d.write((v >>> 8) & 255); d.write((v >>> 16) & 255); d.write((v >>> 24) & 255);
-    }
-    private static void writeLeShort(java.io.DataOutputStream d, int v) throws Exception {
-        d.write(v & 255); d.write((v >>> 8) & 255);
-    }
     private static String sec(long ms) { return String.format(Locale.US, "%.3f", Math.max(0L, ms) / 1000.0); }
     private static String join(List<String> values) {
         StringBuilder b = new StringBuilder();
