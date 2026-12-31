@@ -143,7 +143,9 @@ final class FfmpegRenderer {
             float offsetX = p.mainOffX * (w / canvasW);
             float offsetY = p.mainOffY * (w / canvasW);
             filters.append(",scale=").append(scaledW).append(":").append(scaledH)
-                    .append(":force_original_aspect_ratio=decrease,");
+                    .append(":force_original_aspect_ratio=decrease,")
+                    .append("pad=").append(scaledW).append(":").append(scaledH)
+                    .append(":(ow-iw)/2:(oh-ih)/2,");
             if (mainScale < 0.999f) {
                 filters.append("pad=").append(w).append(":").append(h)
                         .append(":max(0\\,(ow-iw)/2+").append(String.format(Locale.US, "%.2f", offsetX))
