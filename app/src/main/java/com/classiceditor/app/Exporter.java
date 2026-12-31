@@ -84,13 +84,21 @@ public class Exporter {
             v.put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/ClassicEditor");
             Uri dst = ctx.getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
             if (dst == null) return false;
+            boolean complete = false;
             try (OutputStream os = ctx.getContentResolver().openOutputStream(dst);
                  java.io.FileInputStream in = new java.io.FileInputStream(f)) {
-                if (os == null) return false;
-                byte[] buffer = new byte[8192];
+                if (os == null) throw new java.io.IOException("Gallery output stream unavailable");
+                byte[] buffer = new byte[64 * 1024];
                 int n;
                 while ((n = in.read(buffer)) > 0) os.write(buffer, 0, n);
                 os.flush();
+                complete = true;
+            } finally {
+                // Do not leave an empty/corrupt MediaStore entry after a failed copy.
+                if (!complete) {
+                    try { ctx.getContentResolver().delete(dst, null, null); }
+                    catch (Exception ignored) { }
+                }
             }
             return true;
         } catch (Exception e) {
