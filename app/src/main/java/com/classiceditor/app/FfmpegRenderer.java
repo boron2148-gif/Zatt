@@ -44,9 +44,10 @@ final class FfmpegRenderer {
         // FFmpeg is the only export engine. Refuse unsupported text/effect
         // layers explicitly rather than silently switching to another renderer.
         for (ProjectData.Layer l : p.layers) {
-            // Text/effect rendering is not implemented yet. Image and video
-            // overlays are handled by the FFmpeg video input pipeline below.
-            if ("TEXT".equals(l.type) || "EFFECT".equals(l.type)) return false;
+            // Refuse layer types whose full visual/audio behavior is not rendered.
+            // This avoids silently producing an incomplete export.
+            if ("TEXT".equals(l.type) || "EFFECT".equals(l.type)
+                    || ("OVERLAY".equals(l.type) && !l.isImage)) return false;
         }
         return true;
     }
