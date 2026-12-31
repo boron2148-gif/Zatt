@@ -50,6 +50,9 @@ public class History {
         n.offX = c.offX;
         n.offY = c.offY;
         n.scale = c.scale;
+        n.rotation = c.rotation;
+        n.alpha = c.alpha;
+        n.volume = c.volume;
         return n;
     }
 
@@ -69,7 +72,9 @@ public class History {
                         .append(c.trimInMs).append(',').append(c.isImage).append(',')
                         .append(c.text).append(',').append(c.effectName).append(',')
                         .append(c.offX).append(',').append(c.offY).append(',')
-                        .append(c.scale).append(',').append(c.lane).append(';');
+                        .append(c.scale).append(',').append(c.rotation).append(',')
+                        .append(c.alpha).append(',').append(c.volume).append(',')
+                        .append(c.lane).append(';');
             }
         }
         b.append('#').append(s.mainOffX).append(',').append(s.mainOffY)
